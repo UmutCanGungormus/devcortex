@@ -12,29 +12,56 @@
   ╚═══════════════════════════════════════════════════════════╝
 ```
 
-**Devcortex turns Claude Code into a senior engineering team.** It orchestrates 13 specialized AI agents through a structured lifecycle — from research to verified delivery — so you ship production-grade code, not prototypes.
+<p align="center">
+  <a href="https://www.npmjs.com/package/devcortex"><img alt="npm" src="https://img.shields.io/npm/v/devcortex?color=2ea44f&label=npm"></a>
+  <img alt="node" src="https://img.shields.io/badge/node-%E2%89%A522-green">
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-blue">
+  <img alt="dependencies" src="https://img.shields.io/badge/dependencies-0-brightgreen">
+  <img alt="platform" src="https://img.shields.io/badge/platform-Claude%20Code-8A2BE2">
+</p>
 
-`42 commands` `13 core + 22 specialist agents` `10 hooks` `parallel multi-task` `activity ledger` `zero dependencies`
+**Devcortex turns Claude Code into a senior engineering team.** It orchestrates a team of specialized AI agents through a structured lifecycle — research → plan → build → review → verify — and a hard pipeline gate keeps Claude from skipping steps. You ship production-grade code, not demo-ware.
+
+`42 commands` · `13 core + 22 specialist agents` · `10 hooks` · `parallel multi-task` · `activity ledger` · `zero dependencies`
+
+```bash
+npx devcortex init
+```
 
 ---
 
-## The Problem
+## Contents
 
-Claude Code is powerful but chaotic. You start building, lose context mid-session, forget what was decided, skip verification, and end up with code that works in demo but breaks in production. There's no structure, no audit trail, no enforcement.
+- [Why Devcortex](#why-devcortex)
+- [Quick Start](#quick-start)
+- [Work Hierarchy](#work-hierarchy) — quick · task · story · project
+- [Parallel Multi-Task & Activity Ledger](#parallel-multi-task)
+- [How It Works](#how-it-works) — agents, state machine, enforcement, stack intelligence
+- [Quality Gates](#quality-gates) — research, plans, tests, execution audit
+- [Operating the Pipeline](#operating-the-pipeline) — auto mode, dashboard, cost, review
+- [Command Reference](#command-reference)
+- [Plugins & Configuration](#plugins--configuration)
+- [Tutorial](#tutorial-build-your-first-feature)
+- [Architecture](#architecture)
+- [Requirements & License](#requirements)
 
-## The Solution
+---
 
-Devcortex adds structure without adding friction. Every step produces artifacts. Every decision is tracked. Every phase is verified before moving forward. And a hard pipeline gate **prevents Claude from skipping steps**.
+## Why Devcortex
+
+Claude Code is powerful but unstructured. You start building, lose context mid-session, forget what was decided, skip verification, and end up with code that demos well but breaks in production. There's no audit trail and nothing stops a step from being skipped.
+
+**Devcortex adds structure without friction.** Every step produces artifacts. Every decision is tracked. Every phase is verified before the next begins. And a four-layer gate makes code review *non-bypassable*.
 
 ```
 /devcortex:new-project  →  Detects your stack, maps your codebase
-/devcortex:story        →  Researches domain, creates roadmap with phases
+/devcortex:story        →  Researches the domain, builds a phased roadmap
 /devcortex:discuss      →  Captures architectural decisions before coding
-/devcortex:plan         →  Creates verified execution plans with TDD
+/devcortex:plan         →  Produces verified execution plans with TDD
 /devcortex:execute      →  Builds with per-task commits and deviation handling
 /devcortex:review       →  Two-stage review: spec compliance + code quality
 /devcortex:verify       →  3-level verification against must-haves
-/devcortex:complete     →  Advances to next phase with audit trail
+/devcortex:complete     →  Advances to the next phase with an audit trail
 ```
 
 ---
@@ -45,514 +72,335 @@ Devcortex adds structure without adding friction. Every step produces artifacts.
 npx devcortex init
 ```
 
-That's it. Devcortex detects your project (Laravel, Next.js, Django, FastAPI, Flask, Go, Python, Rails — 15+ frameworks), registers its agents, installs pipeline hooks, generates framework-specific stack commands, and is ready.
+That's it. Devcortex detects your project (Laravel, Next.js, Django, FastAPI, Flask, Go, Rails — 15+ frameworks), registers its agents, installs the pipeline hooks, generates framework-specific stack commands, and is ready to drive.
 
 ```bash
 /devcortex:new-project           # Detect stack, map codebase
-/devcortex:story "v1.0 MVP"     # Start a milestone with research + roadmap
+/devcortex:story "v1.0 MVP"      # Start a milestone with research + roadmap
 /devcortex:progress              # Where am I? What's next?
 ```
+
+> **Requirements:** Node.js 22+ and [Claude Code](https://docs.claude.com/claude-code). Zero runtime dependencies.
 
 ---
 
 ## Work Hierarchy
 
-Devcortex provides four levels of work, from lightweight to comprehensive:
+Four levels of work, from lightweight to comprehensive — pick the ceremony that fits the job:
 
-| Level | Commands | Pipeline | Duration |
-|-------|----------|----------|----------|
+| Level | Command | Pipeline | Duration |
+|-------|---------|----------|----------|
 | **Quick** | `/devcortex:quick "fix bug"` | plan → execute → review → commit | Minutes |
 | **Task** | `/devcortex:new-task "add Stripe"` | discuss → plan → execute → review → verify | Hours |
 | **Story** | `/devcortex:story "v1.0 MVP"` | research → requirements → roadmap → phases | Days/Weeks |
 | **Project** | `/devcortex:new-project` | detect → map → suggest next step | One-time |
 
-### Quick Tasks
-
-Not everything needs a full phase. For small, focused work:
+### Quick tasks — skip the ceremony
 
 ```bash
-/devcortex:quick "fix the login redirect bug"         # plan → execute → review → commit
-/devcortex:quick --full "add rate limiting to API"     # + verification gate
+/devcortex:quick "fix the login redirect bug"        # plan → execute → review → commit
+/devcortex:quick --full "add rate limiting to API"   # + verification gate
 ```
 
-### Significant Tasks
-
-For features that need more than a quick fix but less than a full story:
+### Significant tasks — full pipeline
 
 ```bash
 /devcortex:new-task "add payment integration with Stripe"
-/devcortex:new-task --light "fix auth redirect"       # Skip discuss + verify (research + review still mandatory)
-/devcortex:new-task --continue                        # Resume current (focused) task
-/devcortex:new-task --continue 2                       # Advance a specific task by number
-/devcortex:new-task --promote 1                       # Promote to roadmap phase
+/devcortex:new-task --light "fix auth redirect"      # skip discuss + verify (research + review still mandatory)
+/devcortex:new-task --continue                       # resume the focused task
+/devcortex:new-task --continue 2                     # advance a specific task by number
+/devcortex:new-task --promote 1                      # promote a task into a roadmap phase
 ```
 
-### Parallel Multi-Task
+### Stories — organize significant work
 
-Devcortex runs **multiple tasks at once**, each isolated in its own git worktree + branch
-(`devcortex/task-NN-slug`) so concurrent executors never collide on the same files. Claude drives
-each task's pipeline in a background Task; you switch focus, watch progress, and merge as each lands.
-
-```bash
-/devcortex:parallel "add rate limiting" "fix CSV export" "upgrade logger"  # fan out, one worktree each
-/devcortex:new-task "refactor auth" --parallel        # or opt a single task into its own worktree
-/devcortex:new-task --switch 3                         # change which task bare --continue targets
-/devcortex:new-task --status                           # ledger-backed digest of every active task
-/devcortex:new-task --merge 3                          # merge task 3's branch back, remove its worktree
-```
-
-Sequential (non-`--parallel`) tasks keep the original one-at-a-time guard — they share the main
-working tree, so only one runs at a time. Parallel isolation requires a git repository.
-
-### Activity Ledger (efficient session resume)
-
-Every task step is recorded to a cross-session **activity ledger**, scoped by project path + task.
-A fresh session reads a compact digest — last step reached, files touched, open failures, artifacts —
-instead of re-scanning every `.devcortex/` artifact, so context is spent on the work, not on rediscovery.
-
-```bash
-/devcortex:new-task --status        # "Task #2 — last step: execute, 4 files touched, 1 open failure …"
-```
-
-The ledger uses Node's built-in `node:sqlite` (WAL — safe for parallel tasks) when available, with a
-JSONL fallback on older runtimes. It stays **zero-dependency** and stores summaries + artifact
-pointers, never full transcripts.
-
-### Stories
-
-Stories are Devcortex's primary way to organize significant work. A story = a milestone.
+A story is a milestone. Devcortex researches the domain with parallel agents, generates requirements with REQ-IDs, builds a phased roadmap, then guides execution phase by phase.
 
 ```bash
 /devcortex:story "v1.0 MVP"
+/devcortex:story --continue        # resume current step
+/devcortex:story --list            # list all stories
+/devcortex:story --status          # show progress
+/devcortex:story --complete        # complete story, bump version
 ```
 
-Devcortex researches your domain with parallel agents, generates requirements with REQ-IDs, creates a phased roadmap, then guides execution phase by phase.
+---
+
+## Parallel Multi-Task
+
+Devcortex runs **multiple tasks at once**, each isolated in its own git worktree + branch (`devcortex/task-NN-slug`) so concurrent executors never collide on the same files. Claude drives each task's pipeline in a background Task; you switch focus, watch progress, and merge as each lands.
 
 ```bash
-/devcortex:story --continue        # Resume current story step
-/devcortex:story --list            # List all stories
-/devcortex:story --complete        # Complete story, bump version
-/devcortex:story --status          # Show story progress
+/devcortex:parallel "add rate limiting" "fix CSV export" "upgrade logger"  # fan out, one worktree each
+/devcortex:new-task "refactor auth" --parallel    # opt a single task into its own worktree
+/devcortex:new-task --switch 3                     # change which task bare --continue targets
+/devcortex:new-task --status                       # ledger-backed digest of every active task
+/devcortex:new-task --merge 3                      # merge task 3's branch back, remove its worktree
 ```
+
+Sequential (non-`--parallel`) tasks keep the original one-at-a-time guard — they share the main working tree, so only one runs at a time. Parallel isolation requires a git repository.
+
+### Activity ledger — efficient session resume
+
+Every task step is recorded to a cross-session **activity ledger**, scoped by project path + task. A fresh session reads a compact digest — last step reached, files touched, open failures, artifacts — instead of re-scanning every `.devcortex/` artifact, so context is spent on the work, not on rediscovery.
+
+```bash
+/devcortex:new-task --status     # "Task #2 — last step: execute, 4 files touched, 1 open failure …"
+/devcortex:ledger --recent       # inspect activity (--task N, --projects, --sql "SELECT …")
+```
+
+The ledger stores **summaries and artifact pointers, never full transcripts** — the heavy content stays in the `.md` artifacts on disk. A single global store at `~/.devcortex/` spans every project.
+
+#### Dual backend — zero-dependency by design
+
+The ledger auto-selects its storage to preserve Devcortex's zero-dependency promise, and the rest of the codebase only ever calls `record()` / `resume()` regardless of which is live:
+
+| Backend | When it's used | Properties |
+|---------|----------------|------------|
+| **`node:sqlite`** | Node ≥ 23.4 (unflagged), or 22.5+ with `--experimental-sqlite` | Indexed, `WAL` + `busy_timeout` — multiple parallel task processes write concurrently without contention |
+| **JSONL fallback** | older / flagged Node | Append-only `ledger.jsonl` with a bounded reverse scan (last 5 000 lines) |
+
+The ledger **never throws** — on any failure it degrades to a no-op so recording is always safe to call. It's an optimization, not a hard dependency of the pipeline.
+
+#### Schema (SQLite backend)
+
+```sql
+-- activity: one row per subagent step
+CREATE TABLE activity (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  project     TEXT NOT NULL,        -- realpath of the project (the scope key)
+  task        INTEGER,              -- task number, or NULL for phase-level work
+  phase       TEXT,
+  agent       TEXT,                 -- which specialist ran (e.g. devcortex-executor)
+  step        TEXT,                 -- discuss | plan | execute | review | verify …
+  action      TEXT,
+  files       TEXT,                 -- JSON array of touched paths
+  summary     TEXT,
+  tokens_in   INTEGER DEFAULT 0,
+  tokens_out  INTEGER DEFAULT 0,
+  status      TEXT,                 -- ok | fail | error | stuck …
+  ts          TEXT NOT NULL         -- ISO-8601
+);
+CREATE INDEX idx_activity_project_task ON activity(project, task);
+
+-- artifacts: pointers to the .md outputs each step produced
+CREATE TABLE artifacts (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  project  TEXT NOT NULL,
+  task     INTEGER,
+  kind     TEXT,                    -- research | plan | summary | verification | context
+  path     TEXT,
+  digest   TEXT,
+  ts       TEXT NOT NULL,
+  UNIQUE(project, task, kind, path)
+);
+
+-- meta: schema versioning
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
+```
+
+The JSONL fallback mirrors these rows as newline-delimited JSON in `ledger.jsonl` (+ `ledger-artifacts.jsonl`).
+
+#### Resume digest
+
+`resume()` folds a task's timeline into a compact object — `lastStep`, `lastAgent`, ordered `steps`, deduped `filesTouched`, open `failures`, `artifacts`, event count and token totals — which `renderDigest()` turns into a markdown block injected into a fresh session.
+
+#### Environment variables
+
+| Variable | Effect |
+|----------|--------|
+| `DEVCORTEX_LEDGER_DIR` | Override the store location (default `~/.devcortex/`; mainly for tests) |
+| `DEVCORTEX_LEDGER_BACKEND=jsonl` | Force the JSONL backend even when `node:sqlite` is available |
+
+> **Read-only SQL:** `/devcortex:ledger --sql` (and the raw query API) reject anything that isn't a `SELECT` — no writes through the query path.
 
 ---
 
 ## How It Works
 
-### 13 Core + Dynamic Specialist Agents
+### A team of specialist agents
 
-Devcortex doesn't use Claude as a single generalist. It orchestrates a **team of specialists**:
+Devcortex doesn't treat Claude as a single generalist — it orchestrates 13 core agents, each with a focused role:
 
-| Agent | Role | What It Does |
-|-------|------|-------------|
+| Agent | Role | What it does |
+|-------|------|--------------|
 | **Researcher** | Investigation | Analyzes technology, architecture, security, testing |
 | **Synthesizer** | Consolidation | Merges parallel research into actionable recommendations |
 | **Planner** | Architecture | Creates execution plans with dependency graphs and wave assignments |
 | **Checker** | Validation | Validates plans across 8 quality dimensions |
-| **Executor** | Implementation | Builds with TDD, atomic commits, and checkpoint protocol |
-| **Reviewer** | Code Quality | Reviews for DRY, over-engineering, framework best practices |
-| **Spec Reviewer** | Compliance | Verifies implementation matches plan requirements exactly |
+| **Executor** | Implementation | Builds with TDD, atomic commits, and a checkpoint protocol |
+| **Reviewer** | Code quality | Reviews for DRY, over-engineering, framework best practices |
+| **Spec Reviewer** | Compliance | Verifies the implementation matches plan requirements exactly |
 | **Verifier** | Verification | 3-level depth checks: exists, substantive, wired |
 | **Debugger** | Debugging | 4-phase scientific method with hypothesis tracking |
 | **Mapper** | Analysis | Deep codebase analysis (stack, architecture, quality) |
 | **Test Generator** | Testing | Generates tests from plan requirements and implementation summaries |
-| **Requirements Generator** | Requirements | Generates structured requirements with acceptance criteria from research |
-| **Roadmap Architect** | Roadmap | Creates strategically-phased roadmap with dependency analysis |
+| **Requirements Generator** | Requirements | Structured requirements with acceptance criteria from research |
+| **Roadmap Architect** | Roadmap | Strategically-phased roadmap with dependency analysis |
 
-### State Machine
+On top of these, Devcortex generates **up to 22 stack-specific specialist agents** for your framework (see [Stack Intelligence](#stack-intelligence)).
 
-Devcortex tracks progress through a deterministic state machine with 21 statuses and strict transition rules:
+### Deterministic state machine
+
+Progress runs through a state machine with 21 statuses and strict transition rules:
 
 ```
 pending → discussing → discussed → planning → planned → executing → executed
                                                             ↓
-                                              reviewing → reviewed → verifying → verified → complete
+                                  reviewing → reviewed → verifying → verified → complete
 ```
 
-Every command knows what comes next. `/devcortex:progress` always tells you the right next step. Dangerous regressions (like going from `verified` back to `discussing`) are hard-blocked.
+Every command knows what comes next, and `/devcortex:progress` always points to the right step. Dangerous regressions (e.g. `verified` back to `discussing`) are hard-blocked at the FSM level.
 
-### Pipeline Enforcement (4-Layer Defense)
+### Pipeline enforcement — four-layer defense
 
-Devcortex doesn't just suggest the next step — it **enforces** it with four hard layers:
+Devcortex doesn't just *suggest* the next step — it **enforces** it:
 
 1. **Prompt injection** — `user-prompt-submit.sh` injects `<HARD-GATE>` reminders when review is pending
-2. **CLI gates** — `requirePassedReview()` blocks completion without `status: passed` in REVIEW.md — no `--force` bypass
-3. **Git commit hook** — `pre-tool-use.sh` blocks `git commit` during post-execution phases without passed review
-4. **State machine** — `executed→verifying` transition removed; review step cannot be skipped at FSM level
+2. **CLI gates** — `requirePassedReview()` blocks completion without `status: passed` in `REVIEW.md` — no `--force` bypass
+3. **Git commit hook** — `pre-tool-use.sh` blocks `git commit` during post-execution phases without a passed review
+4. **State machine** — the `executed → verifying` shortcut is removed; the review step cannot be skipped
 
 Code review is mandatory in **every** pipeline (quick, light, standard, story). Claude cannot bypass it.
 
-### Stack Intelligence System
+### Stack Intelligence
 
 Devcortex auto-detects your stack and generates **technology-specific specialist agents**:
 
-- **9 frameworks with specialist agents**: Laravel (Eloquent Expert, Artisan Specialist), Next.js (App Router Expert, RSC Specialist), Django (ORM Expert, DRF Specialist), FastAPI, React Native (Navigation Expert, Expo Specialist), NestJS, Vue.js, Express, SvelteKit
-- **15+ frameworks detected**: + Flask, Rails, Flutter, Spring Boot, Astro, and more
-- **Auto-generated specialists**: `devcortex init` creates `.claude/agents/devcortex-stack-*.md` for your framework
-- **Enrichment command**: `/devcortex:enrich` generates specialist agents + stack profile with Context7 MCP docs
-- **Stack profile**: `.devcortex/stack/profile.json` stores capabilities, Context7 ID, and agent list
-- **3-layer expertise**: Static patterns + specialist agents + Context7 live documentation
-- **Infrastructure detection**: Docker, CI/CD, monorepo tools, Python ecosystem
-- **Stack commands**: Auto-generates `/stack:*` commands (e.g., `/stack:migrate`, `/stack:test`)
+- **9 frameworks with specialist agents** — Laravel (Eloquent Expert, Artisan Specialist), Next.js (App Router Expert, RSC Specialist), Django (ORM Expert, DRF Specialist), FastAPI, React Native (Navigation Expert, Expo Specialist), NestJS, Vue.js, Express, SvelteKit
+- **15+ frameworks detected** — also Flask, Rails, Flutter, Spring Boot, Astro, and more
+- **3-layer expertise** — static patterns + specialist agents + Context7 live documentation
+- **Infrastructure detection** — Docker, CI/CD, monorepo tools, Python ecosystem
+- **Auto-generated `/stack:*` commands** — e.g. `/stack:migrate`, `/stack:test`
 
 ```bash
-/devcortex:detect                  # Re-scan project stack and infrastructure
-/devcortex:detect --json           # Machine-readable detection output
+/devcortex:enrich                  # generate specialist agents + stack profile (Context7 docs)
+/devcortex:detect                  # re-scan stack and infrastructure
+/devcortex:detect --json           # machine-readable detection output
 ```
 
 ---
 
-### Deep Research System
+## Quality Gates
 
-Devcortex enforces research depth before planning with a scored gate:
+Devcortex scores work at each stage and sends anything below threshold back for another pass.
 
-- **Research Scorer** — 7-dimension quality scoring: word depth, section structure, version specificity, source credibility, risk awareness, actionable recommendations, code examples
-- **Research Gate** — mandatory depth check before planning with 3 adaptive profiles:
-  - `quick` (threshold: 25) — bug fixes, small changes
-  - `standard` (threshold: 45) — features, refactors
-  - `deep` (threshold: 65) — major features, migrations, security
-- **Micro-Research** — executors can trigger on-demand focused investigation mid-task via `devcortex-researcher` agent
+### Deep research gate
 
-Research that doesn't meet the threshold is sent back for deepening. No shallow analysis passes through to planning.
+Research depth is scored on 7 dimensions (word depth, section structure, version specificity, source credibility, risk awareness, actionable recommendations, code examples) before planning is allowed:
 
-### Plan Quality Scoring
+| Profile | Threshold | For |
+|---------|-----------|-----|
+| `quick` | 25 | bug fixes, small changes |
+| `standard` | 45 | features, refactors |
+| `deep` | 65 | major features, migrations, security |
 
-Plans are scored on 6 dimensions before execution:
+Executors can trigger focused **micro-research** mid-task via the `devcortex-researcher` agent. Shallow analysis never reaches planning.
 
-| Dimension | Weight | What It Checks |
-|-----------|--------|----------------|
+### Plan quality scoring
+
+Plans are scored on 6 dimensions before execution; cross-plan analysis flags files touched by multiple plans (merge-conflict risk):
+
+| Dimension | Weight | Checks |
+|-----------|--------|--------|
 | Coverage | 20 | Are all requirements addressed? |
 | Task Completeness | 20 | Do tasks have behavior, action, verify, done? |
 | Dependency Soundness | 15 | Are file dependencies consistent? |
 | TDD Presence | 15 | Do tasks specify test behaviors? |
-| Scope Control | 15 | Within bounds (≤8 files, 2-4 tasks)? |
+| Scope Control | 15 | Within bounds (≤8 files, 2–4 tasks)? |
 | Specificity | 15 | Are file paths explicit, not vague? |
 
-Cross-plan analysis detects files modified in multiple plans (merge conflict risk).
+### Closed-loop test feedback
 
-### Wave-Aware Execution
+The executor reads live test status from `.devcortex/.test-bridge.json` and reacts:
 
-Plans with `wave: N` in frontmatter are grouped. Independent plans in the same wave run in **parallel worktrees/subagents**:
+| Status | Failures | Action |
+|--------|----------|--------|
+| `all-passing` | 0 | continue |
+| `minor-failures` | <20% | continue with caution |
+| `concerning` | 20–50% | review failures |
+| `critical` | >50% | **STOP and fix** |
 
-```bash
-/devcortex:execute                    # Wave-aware: parallel plans spawn parallel executors
-```
+### Post-execution audit
 
-### Closed-Loop Test Feedback
+Before a phase completes, an execution audit scores the result: plan completion (30%), self-check passed (25%), file existence (25%), must-haves addressed (20%).
 
-The executor receives live test status from `.devcortex/.test-bridge.json`:
+### Wave-aware execution
 
-- `all-passing` → continue
-- `minor-failures` (<20%) → continue with caution
-- `concerning` (20-50%) → review failures
-- `critical` (>50%) → **STOP and fix**
-
-### Post-Execution Quality Gate
-
-Before phase completion, an execution audit scores results:
-
-- **Plan completion** (30%) — all plans have summaries
-- **Self-check** (25%) — summaries contain "Self-Check: PASSED"
-- **File existence** (25%) — key files referenced in summaries exist on disk
-- **Must-haves** (20%) — plan truths addressed
-
----
-
-## Auto Mode
-
-Run phases autonomously without human intervention:
+Plans tagged `wave: N` in frontmatter are grouped. Independent plans in the same wave run in **parallel worktrees / subagents**:
 
 ```bash
-/devcortex:auto                     # Start autonomous execution
-/devcortex:auto --dry-run           # Preview runbook without executing
-/devcortex:auto --stop              # Stop auto mode, release lock
-/devcortex:auto --phase 3           # Start from a specific phase
-```
-
-Auto mode chains: discuss → plan → execute → review → verify → complete → next phase, with:
-- Budget limits and cost projection
-- Stuck detection and timeout tiers
-- Error recovery decision tree
-- Loop detection (same step fails 3x → stop)
-
----
-
-## Monitoring & Observability
-
-### Dashboard
-
-```bash
-/devcortex:dashboard                # TUI dashboard in terminal
-/devcortex:dashboard --browser      # Open web dashboard in browser (WebSocket real-time)
-/devcortex:dashboard --watch        # Auto-refresh TUI every 3 seconds
-/devcortex:dashboard --json         # Machine-readable output
-/devcortex:dashboard --stop         # Stop running web dashboard server
-```
-
-Shows phase progress, cost tracking, timeout status, lock state, and recent events. Web dashboard pushes live state updates over WebSocket every 2 seconds.
-
-### Cost Tracking
-
-Devcortex tracks token usage and estimates cost per agent, per phase:
-
-```bash
-/devcortex:progress --cost          # Show budget status
-/devcortex:config set budget.ceiling_usd 50  # Set spending ceiling
-/devcortex:config set budget.mode hard-stop  # Block when exceeded
-```
-
-Three budget modes: `warn` (default), `pause`, `hard-stop`.
-
-### Stuck Detection
-
-Multi-source progress detection with configurable timeout tiers:
-
-| Tier | Default | What Happens |
-|------|---------|-------------|
-| **Soft** | 20 min | Warning: "Consider wrapping up" |
-| **Idle** | 5 min no progress | Alert: "Agent may be stuck" |
-| **Hard** | 45 min | Force: "Commit WIP and stop" |
-
----
-
-## Two-Stage Review
-
-Devcortex's review system runs two independent passes:
-
-```bash
-/devcortex:review                  # Both passes: spec compliance + code quality
-/devcortex:review --spec-only      # Only check: does implementation match plan?
-/devcortex:review --quality-only   # Only check: DRY, patterns, best practices
-```
-
-**Pass 1 — Spec Compliance:** The spec-reviewer agent extracts every `must_have` from plans and verifies each one against the implementation. Produces `SPEC-REVIEW.md` with PASS/FAIL/PARTIAL per requirement.
-
-**Pass 2 — Code Quality:** The reviewer agent checks for DRY violations, over-engineering, anti-patterns, and framework best practices. Produces `REVIEW.md`.
-
----
-
-## Git Worktree Isolation
-
-Execute phases in isolated git worktrees to prevent unfinished work from contaminating your main branch:
-
-```bash
-/devcortex:execute --worktree      # Execute in isolated worktree branch
-```
-
-Devcortex creates a `devcortex/phase-*` branch, executes in the worktree, and merges back on successful completion.
-
----
-
-## Test Generation
-
-Automatically generate tests from plan requirements and implementation:
-
-```bash
-/devcortex:add-tests               # Generate tests for current phase
-/devcortex:add-tests --phase 3     # Generate tests for specific phase
-```
-
-Reads PLAN must_haves, SUMMARY implementation details, and VERIFICATION results. Detects your test framework (Jest/Vitest/pytest/PHPUnit) and generates targeted test files.
-
----
-
-## Assumption Surfacing
-
-Surface hidden assumptions before planning to prevent costly mid-phase pivots:
-
-```bash
-/devcortex:assumptions             # Surface assumptions for current phase
-/devcortex:assumptions --phase 3   # Surface assumptions for specific phase
-```
-
-Covers: implementation approach, dependencies/prerequisites, scope boundaries, and risk areas.
-
----
-
-## Audit & Auto-Fix
-
-```bash
-/devcortex:audit                   # Audit milestone integration
-/devcortex:audit --auto-fix        # Find gaps and auto-generate remediation phases
-/devcortex:audit --phase 3         # Audit a single phase
-```
-
-When `--auto-fix` finds gaps (missing review, missing verification, orphan requirements), it automatically inserts targeted remediation phases into the roadmap.
-
----
-
-## Session Management
-
-```bash
-/devcortex:pause                    # Save session state for later
-/devcortex:resume                   # Restore session context
-/devcortex:recover                  # Detect and recover from crashes
-/devcortex:health                   # Self-diagnosis and auto-repair
-```
-
-Devcortex handles context window pressure, session crashes, and stale locks automatically. The `bootstrap.sh` hook restores context on every new session.
-
----
-
-## Additional Tools
-
-| Command | Description |
-|---------|-------------|
-| `/devcortex:storm` | Real-time brainstorming server with WebSocket |
-| `/devcortex:design` | Collaborative design server — component canvas with WebSocket |
-| `/devcortex:adr` | Architecture Decision Records — auto-created from discussions |
-| `/devcortex:map` | Deep codebase analysis (stack, architecture, quality) |
-| `/devcortex:debug` | Standalone debugging with 4-phase scientific method |
-| `/devcortex:detect` | Re-scan project stack, Python deps, Docker, CI/CD, monorepo |
-| `/devcortex:uat` | User Acceptance Testing — conversational criteria verification |
-| `/devcortex:ship` | Generate PR descriptions from verified phase artifacts |
-| `/devcortex:todo` | Extract and track TODOs from codebase |
-| `/devcortex:config` | 47 settings across 10 categories |
-
----
-
-## Plugin System
-
-Extend Devcortex with custom commands, agents, and hooks:
-
-```
-.devcortex/plugins/
-└── my-plugin/
-    ├── plugin.json            # { name, version, commands, agents, hooks }
-    ├── commands/
-    │   └── my-command.cjs     # Custom command handler
-    └── templates/
-        └── my-agent.md        # Custom agent template
-```
-
-Plugin commands are namespaced (`my-plugin:my-command`) and automatically registered in the command and agent registries.
-
----
-
-## Configuration
-
-Devcortex has three model profiles for cost optimization:
-
-```bash
-/devcortex:config set agents.profile quality    # Best models everywhere
-/devcortex:config set agents.profile balanced   # Quality for planning, efficient for checking
-/devcortex:config set agents.profile budget     # Minimize token cost
-```
-
-Key settings:
-
-```bash
-/devcortex:config set mode interactive          # Ask before major decisions
-/devcortex:config set mode auto                 # Full autonomy
-/devcortex:config set depth standard            # Standard verification
-/devcortex:config set depth thorough            # Deep verification
-/devcortex:config set enforcement.level hard    # Strict pipeline enforcement
-```
-
-Export and import configuration across projects:
-
-```bash
-/devcortex:config export > devcortex-config.json
-/devcortex:config import devcortex-config.json
+/devcortex:execute                 # wave-aware: parallel plans spawn parallel executors
+/devcortex:execute --worktree      # execute in an isolated worktree branch, merge on success
 ```
 
 ---
 
-## All Commands
+## Operating the Pipeline
 
-### Setup
-| Command | Description |
-|---------|-------------|
-| `/devcortex:init` | Initialize devcortex in current project |
-| `/devcortex:new-project` | Detect project, map codebase, suggest next step |
-| `/devcortex:detect` | Re-scan project stack, framework, and infrastructure |
-| `/devcortex:enrich` | Generate specialist agents + stack profile with Context7 docs |
-| `/devcortex:update` | Update devcortex to latest version |
-| `/devcortex:upgrade` | Version upgrade with hook migration |
-
-### Lifecycle
-| Command | Description |
-|---------|-------------|
-| `/devcortex:story` | Start a milestone with research, requirements, roadmap |
-| `/devcortex:discuss` | Capture architectural decisions before coding |
-| `/devcortex:assumptions` | Surface assumptions before planning |
-| `/devcortex:plan` | Create verified execution plans with TDD |
-| `/devcortex:execute` | Build according to plans with atomic commits (`--worktree` for isolation) |
-| `/devcortex:review` | Two-stage review: spec compliance + code quality |
-| `/devcortex:verify` | 3-level verification against must-haves |
-| `/devcortex:complete` | Mark phase or milestone done, advance |
-| `/devcortex:auto` | Autonomous execution across phases |
-
-### Tasks
-| Command | Description |
-|---------|-------------|
-| `/devcortex:quick` | Quick task — skip the ceremony |
-| `/devcortex:new-task` | Significant task — full pipeline (supports `--parallel`, `--switch`, `--merge`, `--status`) |
-| `/devcortex:parallel` | Run several tasks concurrently, each in its own git worktree |
-| `/devcortex:todo` | Extract and track TODOs from codebase |
-| `/devcortex:add-tests` | Generate tests from plan requirements |
-
-### Phase Management
-| Command | Description |
-|---------|-------------|
-| `/devcortex:phase` | List, peek, remove, reorder phases |
-| `/devcortex:audit` | Integration checker + milestone audit (`--auto-fix` for gap closure) |
-| `/devcortex:uat` | User Acceptance Testing |
-| `/devcortex:ship` | Generate PR from verified phase |
-
-### Session
-| Command | Description |
-|---------|-------------|
-| `/devcortex:progress` | Current status and next action |
-| `/devcortex:pause` | Save session for later |
-| `/devcortex:resume` | Restore session context |
-| `/devcortex:recover` | Detect and recover from crashes |
-| `/devcortex:health` | Self-diagnosis and auto-repair |
-| `/devcortex:dashboard` | Live monitoring dashboard (`--browser` for web, `--watch` for auto-refresh) |
-
-### Tools
-| Command | Description |
-|---------|-------------|
-| `/devcortex:storm` | Real-time brainstorming server |
-| `/devcortex:design` | Collaborative design server with WebSocket |
-| `/devcortex:adr` | Architecture decision records |
-| `/devcortex:map` | Deep codebase analysis |
-| `/devcortex:debug` | Standalone debugging sessions |
-| `/devcortex:config` | Configuration management |
-| `/devcortex:ledger` | Inspect the activity ledger (`--recent`, `--task N`, `--projects`, `--sql`) |
-| `/devcortex:remove` | Remove phase or task |
-
----
-
-## v3 → v4 Migration Guide
-
-### Breaking Changes
-
-| Area | v3 Behavior | v4 Behavior |
-|------|------------|------------|
-| **Error handling** | `process.exit(1)` with string messages | Structured `DevcortexError` classes with error codes |
-| **State transitions** | Soft warnings for invalid transitions | Hard-blocked with `FatalError` (use `--force` to override) |
-| **Phase status** | Some aliases accepted (`in progress`) | Canonical lowercase only (`executing`) — auto-migrated |
-| **State writes** | Direct `fs.writeFileSync` | `atomicWriteSync` prevents corruption on crash |
-| **Agent count** | 9 agents | 13 agents (added test-generator, spec-reviewer, requirements-generator, roadmap-architect) |
-| **Config system** | Basic key/value | 47 settings, 10 categories, cross-field validation |
-
-### How to Upgrade
+### Auto mode
 
 ```bash
-# Update to latest version
-npx devcortex upgrade
-
-# Re-run detection with new capabilities (Python, Docker, CI/CD, monorepo)
-/devcortex:detect
-
-# Regenerate hooks and commands
-/devcortex:init --force
+/devcortex:auto                    # autonomous execution across phases
+/devcortex:auto --dry-run          # preview the runbook without executing
+/devcortex:auto --phase 3          # start from a specific phase
+/devcortex:auto --stop             # stop auto mode, release the lock
 ```
 
-### Error Envelope Format (v4+)
+Auto mode chains discuss → plan → execute → review → verify → complete → next phase, with budget limits and cost projection, stuck detection and timeout tiers, an error-recovery decision tree, and loop detection (same step fails 3× → stop).
 
-All errors now return structured envelopes:
+### Two-stage review
+
+```bash
+/devcortex:review                  # both passes
+/devcortex:review --spec-only      # does the implementation match the plan?
+/devcortex:review --quality-only   # DRY, patterns, best practices
+```
+
+- **Pass 1 — Spec compliance:** the spec-reviewer extracts every `must_have` from the plans and verifies each against the implementation → `SPEC-REVIEW.md` (PASS/FAIL/PARTIAL per requirement).
+- **Pass 2 — Code quality:** the reviewer checks DRY violations, over-engineering, anti-patterns, framework best practices → `REVIEW.md`.
+
+### Dashboard & observability
+
+```bash
+/devcortex:dashboard               # TUI dashboard
+/devcortex:dashboard --browser     # web dashboard (live WebSocket updates)
+/devcortex:dashboard --watch       # auto-refresh TUI every 3s
+/devcortex:dashboard --json        # machine-readable output
+```
+
+Shows phase progress, cost tracking, timeout status, lock state, and recent events.
+
+### Cost tracking
+
+```bash
+/devcortex:progress --cost                       # budget status
+/devcortex:config set budget.ceiling_usd 50      # spending ceiling
+/devcortex:config set budget.mode hard-stop      # warn | pause | hard-stop
+```
+
+### Stuck detection
+
+| Tier | Default | What happens |
+|------|---------|--------------|
+| **Soft** | 20 min | "Consider wrapping up" |
+| **Idle** | 5 min no progress | "Agent may be stuck" |
+| **Hard** | 45 min | "Commit WIP and stop" |
+
+### Session management
+
+```bash
+/devcortex:pause                   # save session state for later
+/devcortex:resume                  # restore session context
+/devcortex:recover                 # detect and recover from crashes
+/devcortex:health                  # self-diagnosis and auto-repair
+```
+
+Devcortex handles context-window pressure, session crashes, and stale locks automatically; the `bootstrap.sh` hook restores context on every new session.
+
+### Gates & error handling
+
+Errors return structured envelopes with a recovery hint:
 
 ```json
 {
@@ -565,220 +413,255 @@ All errors now return structured envelopes:
 }
 ```
 
-### --force Flag
+`--force` bypasses *only* phase-order validation and the research gate — it **cannot** bypass the review or verify gates:
 
-v6.4+ enforces code review unconditionally. `--force` only bypasses phase-order validation and research gates — it **cannot bypass review or verify gates**:
+```bash
+devcortex execute --force          # skip phase-order validation
+devcortex plan --force             # skip the research gate
+```
+
+---
+
+## Command Reference
+
+<details open>
+<summary><strong>42 commands across 6 categories</strong></summary>
+
+### Setup
+| Command | Description |
+|---------|-------------|
+| `/devcortex:init` | Initialize devcortex in the current project |
+| `/devcortex:new-project` | Detect project, map codebase, suggest next step |
+| `/devcortex:detect` | Re-scan stack, framework, and infrastructure |
+| `/devcortex:enrich` | Generate specialist agents + stack profile (Context7 docs) |
+| `/devcortex:update` | Update devcortex to the latest version |
+| `/devcortex:upgrade` | Version upgrade with hook migration |
+
+### Lifecycle
+| Command | Description |
+|---------|-------------|
+| `/devcortex:story` | Start a milestone with research, requirements, roadmap |
+| `/devcortex:discuss` | Capture architectural decisions before coding |
+| `/devcortex:assumptions` | Surface hidden assumptions before planning |
+| `/devcortex:plan` | Create verified execution plans with TDD |
+| `/devcortex:execute` | Build per plans with atomic commits (`--worktree` for isolation) |
+| `/devcortex:review` | Two-stage review: spec compliance + code quality |
+| `/devcortex:verify` | 3-level verification against must-haves |
+| `/devcortex:complete` | Mark phase/milestone done, advance |
+| `/devcortex:auto` | Autonomous execution across phases |
+
+### Tasks
+| Command | Description |
+|---------|-------------|
+| `/devcortex:quick` | Quick task — skip the ceremony |
+| `/devcortex:new-task` | Significant task — full pipeline (`--parallel`, `--switch`, `--merge`, `--status`) |
+| `/devcortex:parallel` | Run several tasks concurrently, each in its own git worktree |
+| `/devcortex:add-tests` | Generate tests from plan requirements |
+| `/devcortex:todo` | Extract and track TODOs from the codebase |
+
+### Phase Management
+| Command | Description |
+|---------|-------------|
+| `/devcortex:phase` | List, peek, remove, reorder phases |
+| `/devcortex:audit` | Integration + milestone audit (`--auto-fix` closes gaps) |
+| `/devcortex:uat` | User Acceptance Testing — conversational criteria verification |
+| `/devcortex:ship` | Generate a PR description from verified phase artifacts |
+
+### Session
+| Command | Description |
+|---------|-------------|
+| `/devcortex:progress` | Current status and next action |
+| `/devcortex:pause` | Save session for later |
+| `/devcortex:resume` | Restore session context |
+| `/devcortex:recover` | Detect and recover from crashes |
+| `/devcortex:health` | Self-diagnosis and auto-repair |
+| `/devcortex:dashboard` | Live monitoring dashboard (`--browser`, `--watch`) |
+
+### Tools
+| Command | Description |
+|---------|-------------|
+| `/devcortex:storm` | Real-time brainstorming server (WebSocket) |
+| `/devcortex:design` | Collaborative design server — component canvas (WebSocket) |
+| `/devcortex:adr` | Architecture Decision Records — auto-created from discussions |
+| `/devcortex:map` | Deep codebase analysis (stack, architecture, quality) |
+| `/devcortex:debug` | Standalone debugging — 4-phase scientific method |
+| `/devcortex:config` | 47 settings across 10 categories |
+| `/devcortex:ledger` | Inspect the activity ledger (`--recent`, `--task N`, `--projects`, `--sql`) |
+| `/devcortex:remove` | Remove a phase or task |
+
+</details>
+
+---
+
+## Plugins & Configuration
+
+### Plugins
+
+Extend Devcortex with custom commands, agents, and hooks:
 
 ```
-devcortex execute --force               # Skip phase order validation
-devcortex plan --force                  # Skip research gate
+.devcortex/plugins/
+└── my-plugin/
+    ├── plugin.json            # { name, version, commands, agents, hooks }
+    ├── commands/
+    │   └── my-command.cjs     # custom command handler
+    └── templates/
+        └── my-agent.md        # custom agent template
+```
+
+Plugin commands are namespaced (`my-plugin:my-command`) and auto-registered in the command and agent registries.
+
+### Configuration
+
+Three model profiles trade quality for cost:
+
+```bash
+/devcortex:config set agents.profile quality     # best models everywhere
+/devcortex:config set agents.profile balanced    # quality for planning, efficient for checking
+/devcortex:config set agents.profile budget      # minimize token cost
+```
+
+Key settings:
+
+```bash
+/devcortex:config set mode interactive           # ask before major decisions
+/devcortex:config set mode auto                  # full autonomy
+/devcortex:config set depth thorough             # deep verification
+/devcortex:config set enforcement.level hard     # strict pipeline enforcement
+```
+
+Portable across projects:
+
+```bash
+/devcortex:config export > devcortex-config.json
+/devcortex:config import devcortex-config.json
 ```
 
 ---
 
 ## Tutorial: Build Your First Feature
 
-A step-by-step walkthrough of the devcortex lifecycle.
-
-### 1. Initialize
-
 ```bash
+# 1. Initialize
 npx devcortex init
-# Output:
 #   [devcortex] Created .devcortex/ directory
-#   [devcortex] Platform: claude-code
-#   [devcortex] Registered SessionStart hook
-#   [devcortex] Registered devcortex commands
+#   [devcortex] Registered SessionStart hook + commands
 #   [devcortex] Generated 3 stack commands for Next.js
-#   [devcortex] Committed: chore: initialize devcortex
-```
 
-### 2. Detect & Map Your Project
-
-```bash
+# 2. Detect & map — stack, infrastructure, codebase structure
 /devcortex:new-project
-# Devcortex detects your stack (e.g., "Next.js (typescript) with Testing, Tailwind CSS")
-# Detects infrastructure: Docker, GitHub Actions CI, Turborepo monorepo
-# Maps your codebase structure and suggests next step
-```
 
-### 3. Start a Story
-
-```bash
+# 3. Start a story — parallel research → requirements → phased roadmap
 /devcortex:story "v1.0 User Authentication"
-# Devcortex runs parallel research agents → generates requirements → creates phased roadmap
-# You'll see: REQUIREMENTS.md with REQ-IDs, ROADMAP.md with phases
-```
 
-### 4. Surface Assumptions
-
-```bash
+# 4. Surface assumptions — approach, dependencies, scope, risks
 /devcortex:assumptions
-# Lists assumptions about implementation approach, dependencies, scope, and risks
-# Review and validate before planning begins
-```
 
-### 5. Discuss Decisions
-
-```bash
+# 5. Discuss decisions — "JWT or session-based? Token expiry?" → CONTEXT.md
 /devcortex:discuss
-# Devcortex asks about architectural decisions for the current phase
-# e.g., "JWT or session-based auth? What token expiry?"
-# Decisions saved to CONTEXT.md for planner reference
-```
 
-### 6. Plan
-
-```bash
+# 6. Plan — PLAN-01.md with tasks, dependencies, must_haves; checker validates
 /devcortex:plan
-# Creates PLAN-01.md with tasks, dependencies, must_haves
-# Plan checker validates across 8 dimensions
-# Advocate challenges weak points
-```
 
-### 7. Execute
-
-```bash
+# 7. Execute — per-task commits, SUMMARY-01.md documents what was done
 /devcortex:execute
-# Executor builds according to plan with per-task commits
-# Each task: implement → test → commit
-# SUMMARY-01.md documents what was done
 
-# Optional: execute in isolated worktree
-/devcortex:execute --worktree
-```
-
-### 8. Review
-
-```bash
+# 8. Review — spec compliance + code quality → SPEC-REVIEW.md + REVIEW.md
 /devcortex:review
-# Pass 1: Spec compliance — does implementation match plan?
-# Pass 2: Code quality — DRY, patterns, best practices
-# SPEC-REVIEW.md + REVIEW.md with findings
-```
 
-### 9. Verify
-
-```bash
+# 9. Verify — exists → substantive → wired → VERIFICATION.md
 /devcortex:verify
-# 3-level verification: exists → substantive → wired
-# VERIFICATION.md with pass/fail per must_have
-```
 
-### 10. Complete
-
-```bash
+# 10. Complete — mark done, advance; /devcortex:progress shows what's next
 /devcortex:complete
-# Marks phase done, advances to next phase
-# /devcortex:progress shows what's next
 ```
 
-### Lifecycle Diagram
-
 ```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│  new-project │────>│    story     │────>│ assumptions  │
-└─────────────┘     └─────────────┘     └──────┬──────┘
-                                                │
-                                        ┌──────▼──────┐
-                                        │   discuss    │
-                                        └──────┬──────┘
-                                                │
-                    ┌─────────────┐     ┌──────▼──────┐
-                    │   complete   │<────│    plan      │
-                    └──────┬──────┘     └──────┬──────┘
-                           │                    │
-                    ┌──────▼──────┐     ┌──────▼──────┐
-                    │   verify     │<────│   execute    │
-                    └──────┬──────┘     └──────┬──────┘
-                           │                    │
-                           │            ┌──────▼──────┐
-                           │<───────────│   review     │
-                           │            └─────────────┘
+┌─────────────┐   ┌───────────┐   ┌─────────────┐
+│ new-project │──>│   story   │──>│ assumptions │
+└─────────────┘   └───────────┘   └──────┬──────┘
+                                         │
+                                  ┌──────▼──────┐
+                                  │   discuss   │
+                                  └──────┬──────┘
+                                         │
+            ┌──────────┐         ┌──────▼──────┐
+            │ complete │<────────│    plan     │
+            └────┬─────┘         └──────┬──────┘
+                 │                      │
+          ┌──────▼──────┐        ┌──────▼──────┐
+          │   verify    │<───────│   execute   │
+          └──────┬──────┘        └──────┬──────┘
+                 │                      │
+                 │               ┌──────▼──────┐
+                 └───────────────│   review    │
+                                 └─────────────┘
 ```
 
 ---
 
 ## Architecture
 
-### Modular State Management
-
-Devcortex's state engine is decomposed into focused modules:
+### Modular state engine
 
 | Module | Responsibility |
-|--------|---------------|
+|--------|----------------|
 | `state-io.cjs` | Atomic read/write with crash protection |
 | `state-migration.cjs` | Schema versioning and additive migrations |
 | `state-transitions.cjs` | Phase status validation with transition rules |
-| `state-md.cjs` | Human-readable STATE.md generation |
+| `state-md.cjs` | Human-readable `STATE.md` generation |
 | `state-defaults.cjs` | Default state creation and constants |
-| `state.cjs` | Backward-compatible re-export facade |
 | `session-memory.cjs` | Semantic memory: decisions, entities, patterns |
-| `research-scorer.cjs` | 7-dimension research quality scoring |
-| `research-gate.cjs` | Mandatory research depth gate |
+| `research-scorer.cjs` / `research-gate.cjs` | Research quality scoring + depth gate |
 | `plan-scorer.cjs` | 6-dimension plan quality scoring |
 | `test-feedback.cjs` | Closed-loop test result analysis |
 | `wave-planner.cjs` | Wave-aware parallel execution planner |
 | `execution-audit.cjs` | Post-execution quality gate |
+| `task-registry.cjs` | Atomic (O_EXCL lock) concurrency-safe task registry |
+| `ledger.cjs` | Cross-session activity ledger (`node:sqlite` / JSONL) |
 
-### Dynamic Command Loading
+Commands declare a `handler` field in the registry and the CLI dispatches directly to the handler module — 42 commands across 6 categories. Devcortex is Claude Code-exclusive, integrating via `settings.json` hooks and shell scripts.
 
-Commands declare a `handler` field in the registry. The CLI dispatches directly to the handler module. 42 commands across 6 categories: Setup, Lifecycle, Tasks, Phase Management, Session, Tools.
-
-### Platform
-
-Devcortex is currently Claude Code-exclusive, with deep integration via settings.json hooks and shell scripts.
-
----
-
-## Project Structure
+### Project structure
 
 ```
-.devcortex/                          # Devcortex state directory
-├── devcortex.json                   # State machine + configuration
-├── STATE.md                     # Human-readable state summary
-├── detection.json               # Stack detection cache
-├── REQUIREMENTS.md              # Requirements with REQ-IDs
-├── ROADMAP.md                   # Phased execution roadmap
-├── metrics.json                 # Cost tracking ledger
-├── phases/                      # Phase artifacts
+.devcortex/                      # Devcortex state directory
+├── devcortex.json               # state machine + configuration
+├── STATE.md                     # human-readable state summary
+├── detection.json               # stack detection cache
+├── REQUIREMENTS.md              # requirements with REQ-IDs
+├── ROADMAP.md                   # phased execution roadmap
+├── metrics.json                 # cost tracking ledger
+├── phases/                      # phase artifacts
 │   └── 01-setup/
-│       ├── PLAN-01.md           # Execution plan
-│       ├── SUMMARY-01.md        # Execution results
-│       ├── SPEC-REVIEW.md       # Spec compliance review
-│       ├── REVIEW.md            # Code quality review
-│       └── VERIFICATION.md      # Verification results
-├── stories/                     # Milestone archives
-├── designs/                     # Design server outputs
-├── plugins/                     # Installed plugins
-├── debug/                       # Debug sessions
+│       ├── PLAN-01.md           # execution plan
+│       ├── SUMMARY-01.md        # execution results
+│       ├── SPEC-REVIEW.md       # spec compliance review
+│       ├── REVIEW.md            # code quality review
+│       └── VERIFICATION.md      # verification results
+├── stories/                     # milestone archives
+├── designs/                     # design server outputs
+├── plugins/                     # installed plugins
+├── debug/                       # debug sessions
 ├── logs/                        # JSONL event logs
-└── audits/                      # Audit reports
+└── audits/                      # audit reports
 ```
 
----
+### Zero dependencies
 
-## Zero Dependencies
-
-Devcortex is a single npm package with zero runtime dependencies. Just Node.js 22+.
+Devcortex is a single npm package with **zero runtime dependencies** — just Node.js 22+. No supply-chain risk, no transitive vulnerabilities, no `node_modules` bloat.
 
 ```json
-{
-  "dependencies": {}
-}
+{ "dependencies": {} }
 ```
-
-No supply chain risk. No transitive vulnerabilities. No `node_modules` bloat.
 
 ---
 
 ## Requirements
 
 - **Node.js 22+**
-- **Claude Code** (Anthropic's CLI)
-
----
+- **[Claude Code](https://docs.claude.com/claude-code)** (Anthropic's CLI)
 
 ## License
 
-MIT
+[MIT](LICENSE) © Umutcan Güngörmüş
