@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Devcortex Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary: #1a1a2e;
+      --bg-secondary: #16213e;
+      --bg-header: #0f0f23;
+      --accent: #e94560;
+      --accent-hover: #c73652;
+      --green: #4ade80;
+      --yellow: #facc15;
+      --red: #f87171;
+      --text: #e0e0e0;
+      --text-dim: #888;
+      --border: #2a2a4a;
+    }
+
+    body {
+      background: var(--bg-primary);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.5rem;
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--red);
+      transition: background 0.3s;
+    }
+
+    .status-dot.connected { background: var(--green); }
+
+    .timestamp {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+
+    .grid {
+      flex: 1;
+      padding: 1.5rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto auto 1fr;
+      gap: 1rem;
+      overflow-y: auto;
+    }
+
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      padding: 1.25rem;
+      border: 1px solid var(--border);
+    }
+
+    .card h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .card-project { grid-column: 1 / -1; }
+
+    .project-info {
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+      flex-wrap: wrap;
+    }
+
+    .project-name {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .badge-mode { background: #2d3a6e; color: #93c5fd; }
+    .badge-depth { background: #3a2d2d; color: #fca5a5; }
+    .badge-milestone { background: #2d3a2d; color: #86efac; }
+
+    /* Phase list */
+    .phase-list { list-style: none; }
+
+    .phase-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.4rem 0;
+      font-size: 0.85rem;
+    }
+
+    .phase-number {
+      width: 28px;
+      text-align: right;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    .phase-name {
+      width: 140px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .progress-bar {
+      flex: 1;
+      height: 16px;
+      background: var(--bg-header);
+      border-radius: 4px;
+      overflow: hidden;
+      min-width: 80px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+
+    .progress-fill.complete { background: var(--green); }
+    .progress-fill.verified { background: #22d3ee; }
+    .progress-fill.executing { background: var(--yellow); }
+    .progress-fill.planning { background: #a78bfa; }
+    .progress-fill.discussing { background: #f472b6; }
+    .progress-fill.pending { background: #475569; width: 0 !important; }
+
+    .phase-status {
+      width: 80px;
+      text-align: right;
+      font-size: 0.78rem;
+      font-weight: 500;
+    }
+
+    .phase-status.complete { color: var(--green); }
+    .phase-status.verified { color: #22d3ee; }
+    .phase-status.executing { color: var(--yellow); }
+    .phase-status.planning { color: #a78bfa; }
+    .phase-status.discussing { color: #f472b6; }
+    .phase-status.pending { color: var(--text-dim); }
+
+    .phase-current {
+      background: rgba(233, 69, 96, 0.1);
+      border-radius: 4px;
+      padding: 0.4rem 0.5rem;
+      margin: 0 -0.5rem;
+    }
+
+    /* Cost section */
+    .cost-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .cost-amount {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .cost-ceiling {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+    }
+
+    .cost-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-header);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 0.5rem;
+    }
+
+    .cost-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+
+    .cost-ok { background: var(--green); }
+    .cost-warn { background: var(--yellow); }
+    .cost-over { background: var(--red); }
+
+    /* Events */
+    .event-list { list-style: none; }
+
+    .event-item {
+      display: flex;
+      gap: 0.75rem;
+      padding: 0.35rem 0;
+      font-size: 0.8rem;
+      border-bottom: 1px solid rgba(42, 42, 74, 0.5);
+    }
+
+    .event-item:last-child { border-bottom: none; }
+
+    .event-time {
+      color: var(--text-dim);
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      white-space: nowrap;
+    }
+
+    .event-type {
+      color: var(--accent);
+      font-weight: 500;
+      min-width: 90px;
+    }
+
+    .event-detail { color: var(--text-dim); }
+
+    /* Health row */
+    .health-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+    }
+
+    .health-item {
+      text-align: center;
+      padding: 0.75rem;
+      background: var(--bg-header);
+      border-radius: 6px;
+    }
+
+    .health-label {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      margin-bottom: 0.4rem;
+      text-transform: uppercase;
+    }
+
+    .health-value {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .health-ok { color: var(--green); }
+    .health-warn { color: var(--yellow); }
+    .health-error { color: var(--red); }
+
+    /* Timing + Context */
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.4rem 0;
+      font-size: 0.85rem;
+    }
+
+    .info-label { color: var(--text-dim); }
+    .info-value { color: #fff; font-weight: 500; }
+
+    .card-health { grid-column: 1 / -1; }
+
+    .empty-note {
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Devcortex Dashboard</h1>
+    <div class="header-right">
+      <span class="timestamp" id="timestamp"></span>
+      <div class="status">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Disconnected</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Project Info -->
+    <div class="card card-project" id="projectCard">
+      <h2>Project</h2>
+      <div class="project-info">
+        <span class="project-name" id="projectName">--</span>
+        <span class="badge badge-mode" id="projectMode">--</span>
+        <span class="badge badge-depth" id="projectDepth">--</span>
+        <span class="badge badge-milestone" id="projectMilestone" style="display:none"></span>
+      </div>
+    </div>
+
+    <!-- Phase Progress -->
+    <div class="card">
+      <h2>Phase Progress <span id="phaseCounter" style="color:#888;font-weight:400"></span></h2>
+      <ul class="phase-list" id="phaseList">
+        <li class="empty-note">No phases loaded</li>
+      </ul>
+    </div>
+
+    <!-- Cost Tracking -->
+    <div class="card">
+      <h2>Cost</h2>
+      <div id="costSection">
+        <div class="cost-row">
+          <span class="cost-amount" id="costSpent">$0.00</span>
+          <span class="cost-ceiling" id="costCeiling"></span>
+        </div>
+        <div class="cost-bar">
+          <div class="cost-bar-fill cost-ok" id="costBar" style="width:0%"></div>
+        </div>
+        <div class="info-row" style="margin-top:0.75rem">
+          <span class="info-label">Status</span>
+          <span class="info-value" id="costStatus">ok</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Events -->
+    <div class="card">
+      <h2>Recent Events</h2>
+      <ul class="event-list" id="eventList">
+        <li class="empty-note">No events yet</li>
+      </ul>
+    </div>
+
+    <!-- Timing + Context -->
+    <div class="card">
+      <h2>Session</h2>
+      <div class="info-row">
+        <span class="info-label">Phase Elapsed</span>
+        <span class="info-value" id="phaseElapsed">--</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Context Remaining</span>
+        <span class="info-value" id="contextRemaining">--</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Context Level</span>
+        <span class="info-value" id="contextLevel">--</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Auto Mode</span>
+        <span class="info-value" id="autoMode">--</span>
+      </div>
+    </div>
+
+    <!-- Health / Stuck / Lock -->
+    <div class="card card-health">
+      <h2>Health</h2>
+      <div class="health-grid">
+        <div class="health-item">
+          <div class="health-label">State</div>
+          <div class="health-value" id="healthState">--</div>
+        </div>
+        <div class="health-item">
+          <div class="health-label">Stuck</div>
+          <div class="health-value" id="healthStuck">--</div>
+        </div>
+        <div class="health-item">
+          <div class="health-label">Lock</div>
+          <div class="health-value" id="healthLock">--</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      var ws = null;
+      var reconnectAttempts = 0;
+      var maxReconnect = 20;
+      var reconnectTimer = null;
+
+      var statusDot = document.getElementById('statusDot');
+      var statusText = document.getElementById('statusText');
+      var timestampEl = document.getElementById('timestamp');
+
+      function connect() {
+        var url = 'ws://localhost:' + location.port;
+        ws = new WebSocket(url);
+
+        ws.onopen = function() {
+          reconnectAttempts = 0;
+          statusDot.classList.add('connected');
+          statusText.textContent = 'Connected';
+        };
+
+        ws.onclose = function() {
+          statusDot.classList.remove('connected');
+          statusText.textContent = 'Disconnected';
+          scheduleReconnect();
+        };
+
+        ws.onerror = function() { /* onclose fires after */ };
+
+        ws.onmessage = function(event) {
+          var msg;
+          try { msg = JSON.parse(event.data); } catch(e) { return; }
+          if (msg.type === 'state' && msg.data) {
+            render(msg.data);
+          }
+        };
+      }
+
+      function scheduleReconnect() {
+        if (reconnectAttempts >= maxReconnect) {
+          statusText.textContent = 'Connection lost';
+          return;
+        }
+        reconnectAttempts++;
+        var delay = Math.min(1000 * Math.pow(1.5, reconnectAttempts - 1), 10000);
+        statusText.textContent = 'Reconnecting (' + reconnectAttempts + '/' + maxReconnect + ')...';
+        reconnectTimer = setTimeout(connect, delay);
+      }
+
+      function render(s) {
+        // Timestamp
+        timestampEl.textContent = s.timestamp ? new Date(s.timestamp).toLocaleString() : '';
+
+        // Project
+        document.getElementById('projectName').textContent = s.project ? s.project.name : '--';
+        document.getElementById('projectMode').textContent = s.project ? s.project.mode : '--';
+        document.getElementById('projectDepth').textContent = s.project ? s.project.depth : '--';
+        var msEl = document.getElementById('projectMilestone');
+        if (s.milestone && s.milestone.current) {
+          msEl.textContent = s.milestone.current;
+          msEl.style.display = '';
+        } else {
+          msEl.style.display = 'none';
+        }
+
+        // Phases
+        renderPhases(s.phases);
+
+        // Cost
+        renderCost(s.cost);
+
+        // Events
+        renderEvents(s.events);
+
+        // Timing + Context
+        renderSession(s);
+
+        // Health
+        renderHealth(s);
+      }
+
+      function renderPhases(phases) {
+        if (!phases) return;
+        document.getElementById('phaseCounter').textContent = '[' + phases.current + '/' + phases.total + ']';
+        var list = document.getElementById('phaseList');
+        if (!phases.list || phases.list.length === 0) {
+          list.innerHTML = '<li class="empty-note">No phases defined</li>';
+          return;
+        }
+        var html = '';
+        for (var i = 0; i < phases.list.length; i++) {
+          var p = phases.list[i];
+          var pct = statusToPercent(p.status);
+          var isCurrent = p.number === phases.current;
+          html += '<li class="phase-item' + (isCurrent ? ' phase-current' : '') + '">';
+          html += '<span class="phase-number">' + p.number + '.</span>';
+          html += '<span class="phase-name">' + escapeHtml(p.name) + '</span>';
+          html += '<div class="progress-bar"><div class="progress-fill ' + p.status + '" style="width:' + pct + '%"></div></div>';
+          html += '<span class="phase-status ' + p.status + '">' + p.status + (isCurrent ? ' *' : '') + '</span>';
+          html += '</li>';
+        }
+        list.innerHTML = html;
+      }
+
+      function statusToPercent(status) {
+        switch (status) {
+          case 'complete': return 100;
+          case 'verified': return 90;
+          case 'executing': return 55;
+          case 'planning': return 25;
+          case 'discussing': return 10;
+          default: return 0;
+        }
+      }
+
+      function renderCost(cost) {
+        if (!cost) return;
+        document.getElementById('costSpent').textContent = '$' + (cost.spent || 0).toFixed(2);
+        var ceilingEl = document.getElementById('costCeiling');
+        if (cost.ceiling) {
+          ceilingEl.textContent = '/ $' + cost.ceiling;
+        } else {
+          ceilingEl.textContent = '';
+        }
+
+        var pct = cost.pctUsed || 0;
+        var bar = document.getElementById('costBar');
+        bar.style.width = Math.min(pct, 100) + '%';
+        bar.className = 'cost-bar-fill ' + (pct > 90 ? 'cost-over' : pct > 70 ? 'cost-warn' : 'cost-ok');
+
+        var statusEl = document.getElementById('costStatus');
+        statusEl.textContent = cost.status || 'ok';
+        statusEl.style.color = cost.status === 'ok' ? 'var(--green)' :
+                               cost.status === 'warn' ? 'var(--yellow)' : 'var(--red)';
+      }
+
+      function renderEvents(events) {
+        var list = document.getElementById('eventList');
+        if (!events || events.length === 0) {
+          list.innerHTML = '<li class="empty-note">No events yet</li>';
+          return;
+        }
+        var recent = events.slice(-8);
+        var html = '';
+        for (var i = recent.length - 1; i >= 0; i--) {
+          var evt = recent[i];
+          var time = evt.timestamp ? new Date(evt.timestamp).toLocaleTimeString().slice(0, 5) : '??:??';
+          html += '<li class="event-item">';
+          html += '<span class="event-time">' + time + '</span>';
+          html += '<span class="event-type">' + escapeHtml(evt.type || '?') + '</span>';
+          html += '<span class="event-detail">' + escapeHtml((evt.plan ? 'plan-' + evt.plan + ' ' : '') + (evt.agent || '')) + '</span>';
+          html += '</li>';
+        }
+        list.innerHTML = html;
+      }
+
+      function renderSession(s) {
+        // Phase elapsed
+        var elapsed = s.timing && s.timing.phaseElapsed > 0 ? formatDuration(s.timing.phaseElapsed) : '--';
+        document.getElementById('phaseElapsed').textContent = elapsed;
+
+        // Context
+        if (s.context) {
+          document.getElementById('contextRemaining').textContent =
+            s.context.remainingPct !== null ? s.context.remainingPct + '%' : '--';
+          document.getElementById('contextLevel').textContent = s.context.level || '--';
+        }
+
+        // Auto mode
+        if (s.auto) {
+          document.getElementById('autoMode').textContent = s.auto.active ? 'Active' : 'Inactive';
+          document.getElementById('autoMode').style.color = s.auto.active ? 'var(--green)' : 'var(--text-dim)';
+        }
+      }
+
+      function renderHealth(s) {
+        // State health
+        var stateEl = document.getElementById('healthState');
+        var stateOk = s.health && s.health.stateValid;
+        stateEl.textContent = stateOk ? 'OK' : 'ERROR';
+        stateEl.className = 'health-value ' + (stateOk ? 'health-ok' : 'health-error');
+
+        // Stuck
+        var stuckEl = document.getElementById('healthStuck');
+        if (s.stuck && s.stuck.detected) {
+          stuckEl.textContent = 'YES (' + s.stuck.tier + ')';
+          stuckEl.className = 'health-value health-error';
+        } else {
+          stuckEl.textContent = 'No';
+          stuckEl.className = 'health-value health-ok';
+        }
+
+        // Lock
+        var lockEl = document.getElementById('healthLock');
+        if (s.lock && s.lock.active) {
+          if (s.lock.stale) {
+            lockEl.textContent = 'Stale';
+            lockEl.className = 'health-value health-error';
+          } else {
+            lockEl.textContent = 'Active';
+            lockEl.className = 'health-value health-warn';
+          }
+        } else {
+          lockEl.textContent = 'None';
+          lockEl.className = 'health-value health-ok';
+        }
+      }
+
+      function formatDuration(seconds) {
+        var h = Math.floor(seconds / 3600);
+        var m = Math.floor((seconds % 3600) / 60);
+        var sec = seconds % 60;
+        if (h > 0) return h + 'h ' + m + 'm';
+        return m + 'm ' + sec + 's';
+      }
+
+      function escapeHtml(str) {
+        if (!str) return '';
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      connect();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{
+  "name": "devcortex",
+  "version": "1.0.0",
+  "description": "AI-powered development workflow orchestrator for Claude Code",
+  "author": "Umutcan Güngörmüş",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UmutCanGungormus/devcortex.git"
+  },
+  "homepage": "https://github.com/UmutCanGungormus/devcortex#readme",
+  "bugs": {
+    "url": "https://github.com/UmutCanGungormus/devcortex/issues"
+  },
+  "bin": {
+    "devcortex": "bin/devcortex.cjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "files": [
+    "agents",
+    "bin",
+    "commands",
+    "hooks"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "test:watch": "node --test --watch"
+  },
+  "keywords": [
+    "ai",
+    "development",
+    "workflow",
+    "claude-code",
+    "cli",
+    "orchestrator",
+    "agents"
+  ]
+}
