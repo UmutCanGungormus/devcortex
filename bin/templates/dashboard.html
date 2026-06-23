@@ -455,7 +455,7 @@
       font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.16em;
       text-transform: uppercase; color: var(--text-mute); margin-right: 0.5rem; white-space: nowrap;
     }
-    .tab {
+    .tab, .section-tab {
       display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap;
       padding: 0.4rem 0.8rem; border-radius: 8px 8px 0 0;
       border: 1px solid transparent; border-bottom: none;
@@ -463,12 +463,12 @@
       font-size: 0.82rem; font-weight: 500;
       transition: background 0.15s, color 0.15s;
     }
-    .tab:hover { color: var(--text); background: var(--surface); }
-    .tab.active {
+    .tab:hover, .section-tab:hover { color: var(--text); background: var(--surface); }
+    .tab.active, .section-tab.active {
       color: var(--text); background: var(--surface);
       border-color: var(--line); position: relative;
     }
-    .tab.active::after {
+    .tab.active::after, .section-tab.active::after {
       content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
       background: var(--signal); box-shadow: 0 0 8px 0 rgba(56,214,200,0.6);
     }
@@ -477,6 +477,16 @@
     .tab .tcost { font-family: var(--mono); font-size: 0.7rem; color: var(--text-mute); }
     @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.45} }
     @media (prefers-reduced-motion: reduce) { .tab.live .tdot { animation: none; } }
+
+    /* Section-tab row: groups the card panes; independent container from .tabs#tabBar */
+    .section-tabs {
+      display: flex; gap: 0.4rem; max-width: 1440px; margin: 0 auto; width: 100%;
+      padding: 0.55rem 1.75rem 0; align-items: center;
+      border-bottom: 1px solid var(--line);
+    }
+    @media (max-width: 900px) {
+      .section-tabs { overflow-x: auto; flex-wrap: nowrap; }
+    }
 
     /* Control plane */
     .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -623,6 +633,9 @@
     .fleet-card.alert { border-color: rgba(242,99,94,0.5); }
     .fleet-top { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem; }
     .fleet-name { font-weight: 600; font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fleet-close { margin-left: auto; flex: none; background: transparent; border: 1px solid var(--line); color: var(--text-mute); border-radius: 5px; width: 18px; height: 18px; line-height: 1; padding: 0; font-size: 0.64rem; cursor: pointer; opacity: 0; transition: opacity 0.12s; }
+    .fleet-card:hover .fleet-close { opacity: 1; }
+    .fleet-close:hover { color: var(--bad); border-color: var(--bad); }
     .fleet-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-mute); flex: none; }
     .fleet-card.live .fleet-dot { background: var(--ok); box-shadow: 0 0 7px 0 rgba(79,208,138,0.8); animation: pulse-dot 1.8s ease-in-out infinite; }
     .fleet-meta { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.7rem; color: var(--text-dim); }
@@ -673,6 +686,8 @@
     .ckpt-head { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--warn); display: flex; align-items: center; gap: 0.5rem; }
     .ckpt-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 8px 1px rgba(231,180,60,0.8); animation: pulse-dot 1.2s ease-in-out infinite; }
     .ckpt-proj { color: var(--text-mute); }
+    .ckpt-dismiss { margin-left: auto; background: transparent; color: var(--text-mute); border: 1px solid var(--line); border-radius: 6px; width: 22px; height: 22px; line-height: 1; padding: 0; cursor: pointer; font-size: 0.78rem; }
+    .ckpt-dismiss:hover { color: var(--text); border-color: var(--warn); }
     .ckpt-q { font-size: 1rem; font-weight: 600; margin: 0.5rem 0 0.3rem; color: var(--text); }
     .ckpt-ctx { font-size: 0.82rem; color: var(--text-dim); margin-bottom: 0.5rem; white-space: pre-wrap; }
     .ckpt-opts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }
@@ -803,10 +818,18 @@
   <!-- Fleet overview (global mode): every project at a glance -->
   <div class="fleet" id="fleet"></div>
 
+  <!-- Section tabs: group the card panes into a single-screen view -->
+  <nav class="section-tabs" id="sectionTabs" role="tablist" aria-label="Dashboard sections">
+    <button class="section-tab active" role="tab" data-section="overview" aria-selected="true">Overview</button>
+    <button class="section-tab" role="tab" data-section="activity" aria-selected="false">Activity</button>
+    <button class="section-tab" role="tab" data-section="cost" aria-selected="false">Cost</button>
+    <button class="section-tab" role="tab" data-section="tools" aria-selected="false">Tools</button>
+  </nav>
+
   <!-- Checkpoint banner: an agent is waiting for human input -->
   <div class="ckpt" id="ckpt" style="display:none">
     <div class="ckpt-inner">
-      <div class="ckpt-head"><span class="ckpt-pulse"></span> Awaiting input <span class="ckpt-proj" id="ckptProj"></span></div>
+      <div class="ckpt-head"><span class="ckpt-pulse"></span> Awaiting input <span class="ckpt-proj" id="ckptProj"></span><button class="ckpt-dismiss" id="ckptDismiss" title="Dismiss — clears the pending checkpoint without answering">✕</button></div>
       <div class="ckpt-q" id="ckptQ"></div>
       <div class="ckpt-ctx" id="ckptCtx" style="display:none"></div>
       <div class="ckpt-opts" id="ckptOpts"></div>
@@ -1195,7 +1218,7 @@
           var alert = p.stuck || p.budgetStatus === 'over' || p.awaitingInput;
           var cls = 'fleet-card' + (p.path === selectedProject ? ' active-tab' : '') + (p.active ? ' live' : '') + (alert ? ' alert' : '');
           html += '<div class="' + cls + '" data-path="' + escapeAttr(p.path) + '">';
-          html += '<div class="fleet-top"><span class="fleet-dot"></span><span class="fleet-name">' + escapeHtml(p.name) + '</span></div>';
+          html += '<div class="fleet-top"><span class="fleet-dot"></span><span class="fleet-name">' + escapeHtml(p.name) + '</span><button class="fleet-close" data-close="' + escapeAttr(p.path) + '" title="Close session — clear lock, stop auto, drop pending checkpoint, demote a running phase">✕</button></div>';
           html += '<div class="fleet-meta"><span class="fleet-status">' + escapeHtml(p.status) + '</span><span>' + (p.phaseCurrent || 0) + '/' + (p.phaseTotal || 0) + ' · $' + (p.cost || 0).toFixed(2) + '</span></div>';
           var flags = '';
           if (p.activeAgent) flags += '<span class="fleet-flag agent">▸ ' + escapeHtml(p.activeAgent) + '</span>';
@@ -1208,7 +1231,19 @@
         }
         fleet.innerHTML = html;
       }
+      // Close a project's session: clear its live-session state (lock, auto,
+      // checkpoint) and demote a running phase so it reads as idle. Does NOT
+      // kill the external agent process — the dashboard cannot reach it.
+      function closeSession(projectPath) {
+        if (!projectPath) return;
+        if (!confirm('Close session for "' + projectPath.split('/').pop() + '"?\n\nClears lock, stops auto, drops any pending checkpoint, and demotes a running phase to planned.\nDoes NOT kill a running agent process.')) return;
+        uiPost('/api/action', { action: 'close-session', project: projectPath }).then(function(res) {
+          if (!res.ok) alert('Close session failed: ' + (res.error || 'unknown'));
+        }).catch(function(e) { alert('Request failed: ' + e); });
+      }
       document.getElementById('fleet').addEventListener('click', function(e) {
+        var closeBtn = e.target.closest('.fleet-close');
+        if (closeBtn) { e.stopPropagation(); closeSession(closeBtn.getAttribute('data-close')); return; }
         var card = e.target.closest('.fleet-card');
         if (!card) return;
         selectedProject = card.getAttribute('data-path');
@@ -1870,12 +1905,22 @@
           else alert('Answer failed: ' + (res.error || 'unknown'));
         });
       }
+      // Dismiss: clear the pending checkpoint without answering. A blocked agent,
+      // if any, keeps waiting until its own timeout — this just closes it here.
+      function dismissCheckpoint() {
+        if (!currentCheckpoint) return;
+        uiPost('/api/checkpoint', { project: selectedProject, id: currentCheckpoint.id, dismiss: true }).then(function(res) {
+          if (res.ok) { document.getElementById('ckpt').style.display = 'none'; document.getElementById('ckptInput').value = ''; currentCheckpoint = null; }
+          else alert('Dismiss failed: ' + (res.error || 'unknown'));
+        });
+      }
       document.getElementById('ckptOpts').addEventListener('click', function(e) {
         var b = e.target.closest('.ckpt-opt'); if (b) answerCheckpoint(b.getAttribute('data-ans'));
       });
       document.getElementById('ckptInput').addEventListener('keydown', function(e) {
         if (e.key === 'Enter') { var v = e.target.value.trim(); if (v) answerCheckpoint(v); }
       });
+      document.getElementById('ckptDismiss').addEventListener('click', dismissCheckpoint);
 
       // ── Roadmap flow ──────────────────────────────────────────
       function renderRoadmap(phases) {
