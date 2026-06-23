@@ -150,7 +150,7 @@ async function run(args = [], opts = {}) {
         return { action: 'error', error: 'not-found', suggestion };
       }
 
-      output(null, `${key} = ${JSON.stringify(value)}`);
+      output(value, `${key} = ${JSON.stringify(value)}`);
 
       return {
         action: 'get',
