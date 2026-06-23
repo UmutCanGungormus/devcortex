@@ -511,6 +511,18 @@
     .composer-hint { font-family: var(--mono); font-size: 0.72rem; color: var(--text-mute); align-self: center; }
     .composer-hint.ok { color: var(--ok); }
     .composer-hint.err { color: var(--bad); }
+    .intg-src { margin-bottom: 0.9rem; }
+    .intg-head { display: flex; align-items: center; gap: 0.5rem; font-family: var(--mono); font-size: 0.78rem; color: var(--text-mute); margin-bottom: 0.4rem; }
+    .intg-head b { color: var(--text); text-transform: uppercase; letter-spacing: 0.04em; }
+    .intg-badge { font-size: 0.68rem; padding: 0.05rem 0.4rem; border-radius: 6px; border: 1px solid var(--line); }
+    .intg-badge.auto { color: var(--ok); border-color: rgba(56,214,200,0.4); }
+    .intg-badge.err { color: var(--bad); border-color: rgba(255,107,107,0.4); }
+    .intg-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.5rem; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 0.35rem; }
+    .intg-item .k { font-family: var(--mono); font-size: 0.72rem; color: var(--text-mute); flex-shrink: 0; }
+    .intg-item .t { flex: 1; font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .intg-item .s { font-family: var(--mono); font-size: 0.68rem; color: var(--text-mute); flex-shrink: 0; }
+    .intg-item .act { flex-shrink: 0; padding: 0.2rem 0.55rem; font-size: 0.72rem; }
+    .intg-empty { font-size: 0.78rem; color: var(--text-mute); }
 
     /* Docs */
     .docs-layout { display: grid; grid-template-columns: 230px 1fr; gap: 1rem; }
@@ -667,6 +679,10 @@
     .ckpt-opt:hover { filter: brightness(1.1); }
     .ckpt-input { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0.55rem 0.75rem; font-family: var(--sans); font-size: 0.86rem; margin-top: 0.4rem; }
     .ckpt-input:focus { outline: none; border-color: rgba(231,180,60,0.55); }
+
+    /* Awaiting-input badge on project tab + fleet card (reuses pulse-dot) */
+    .tawait { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 6px 1px rgba(231,180,60,0.8); animation: pulse-dot 1.2s ease-in-out infinite; margin-left: 0.3rem; }
+    .fleet-flag.awaiting { color: var(--warn); border-color: rgba(231,180,60,0.45); }
 
     /* Command palette */
     .palette-overlay {
@@ -933,6 +949,13 @@
       </div>
     </div>
 
+    <!-- Integrations: external task sources (Jira / Figma) pulled via MCP -->
+    <div class="card card-wide" id="integrationsCard" style="display:none">
+      <h2>Integrations <span>Jira · Figma · pulled via MCP</span></h2>
+      <div id="integrationsBody"></div>
+      <span class="composer-hint" id="integrationsHint" style="margin-top:0.6rem;display:block"></span>
+    </div>
+
     <!-- Docs: read project artifacts, edit human docs -->
     <div class="card card-wide">
       <h2>Docs <span>artifacts · editable docs</span></h2>
@@ -1108,6 +1131,7 @@
         renderCheckpoint(s.checkpoint);
         renderLog(s.events);
         renderCostChart(s.costAnalytics);
+        renderIntegrations(s.integrations);
 
         // Interactive panels: refresh on project change (keyed, not every tick)
         loadDocs();
@@ -1144,10 +1168,11 @@
         for (var i = 0; i < projects.length; i++) {
           var p = projects[i];
           var active = p.path === selectedProject;
-          html += '<button class="tab' + (active ? ' active' : '') + (p.active ? ' live' : '') + '" data-path="' + escapeAttr(p.path) + '">';
+          html += '<button class="tab' + (active ? ' active' : '') + (p.active ? ' live' : '') + (p.awaitingInput ? ' awaiting' : '') + '" data-path="' + escapeAttr(p.path) + '">';
           html += '<span class="tdot"></span>';
           html += '<span>' + escapeHtml(p.name) + '</span>';
           html += '<span class="tcost">' + (p.phaseCurrent || 0) + '/' + (p.phaseTotal || 0) + (p.cost ? ' · $' + p.cost.toFixed(2) : '') + '</span>';
+          if (p.awaitingInput) html += '<span class="tawait" title="Waiting for input"></span>';
           html += '</button>';
         }
         bar.innerHTML = html;
@@ -1166,7 +1191,7 @@
         var html = '';
         for (var i = 0; i < projects.length; i++) {
           var p = projects[i];
-          var alert = p.stuck || p.budgetStatus === 'over';
+          var alert = p.stuck || p.budgetStatus === 'over' || p.awaitingInput;
           var cls = 'fleet-card' + (p.path === selectedProject ? ' active-tab' : '') + (p.active ? ' live' : '') + (alert ? ' alert' : '');
           html += '<div class="' + cls + '" data-path="' + escapeAttr(p.path) + '">';
           html += '<div class="fleet-top"><span class="fleet-dot"></span><span class="fleet-name">' + escapeHtml(p.name) + '</span></div>';
@@ -1174,6 +1199,7 @@
           var flags = '';
           if (p.activeAgent) flags += '<span class="fleet-flag agent">▸ ' + escapeHtml(p.activeAgent) + '</span>';
           if (p.stuck) flags += '<span class="fleet-flag stuck">STUCK</span>';
+          if (p.awaitingInput) flags += '<span class="fleet-flag awaiting">AWAITING</span>';
           if (p.budgetStatus === 'over') flags += '<span class="fleet-flag budget">BUDGET</span>';
           else if (p.budgetStatus === 'warn') flags += '<span class="fleet-flag budget">$' + (p.budgetPct || 0) + '%</span>';
           if (flags) html += '<div class="fleet-flags">' + flags + '</div>';
@@ -1208,12 +1234,13 @@
         for (var i = 0; i < projects.length; i++) {
           var p = projects[i];
           var prev = prevSignals[p.path];
-          var sig = { status: p.status, stuck: !!p.stuck, budget: p.budgetStatus };
+          var sig = { status: p.status, stuck: !!p.stuck, budget: p.budgetStatus, awaiting: !!p.awaitingInput };
           if (prev) {
             if (sig.status !== prev.status && (sig.status === 'complete' || sig.status === 'verified'))
               notify(p.name + ': phase ' + sig.status, 'Phase ' + p.phaseCurrent + '/' + p.phaseTotal);
             if (sig.stuck && !prev.stuck) notify(p.name + ': stuck', 'An agent may be stuck — check in.');
             if (sig.budget === 'over' && prev.budget !== 'over') notify(p.name + ': budget exceeded', 'Spend $' + (p.cost || 0).toFixed(2));
+            if (sig.awaiting && !prev.awaiting) notify(p.name + ': waiting for input', 'A project is blocked on a checkpoint — open the dashboard to answer.');
           }
           prevSignals[p.path] = sig;
         }
@@ -1441,6 +1468,57 @@
         el.innerHTML = html;
       }
 
+      function relTime(iso) {
+        if (!iso) return 'never';
+        var diff = (Date.now() - new Date(iso).getTime()) / 1000;
+        if (diff < 60) return 'just now';
+        if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+        if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+        return Math.floor(diff / 86400) + 'd ago';
+      }
+      function renderIntegrations(intg) {
+        var card = document.getElementById('integrationsCard');
+        var body = document.getElementById('integrationsBody');
+        if (!card || !body) return;
+        var sources = (intg && intg.sources) || [];
+        // Show the card once a source is enabled (mode != off) or has synced —
+        // so turning a source on makes the panel appear before the first sync.
+        var active = sources.filter(function(s) { return s.enabled || s.synced_at || s.count; });
+        if (active.length === 0) { card.style.display = 'none'; return; }
+        card.style.display = '';
+        var html = '';
+        for (var i = 0; i < active.length; i++) {
+          var s = active[i];
+          var canQueue = s.mode === 'suggest' || s.mode === 'auto';
+          html += '<div class="intg-src">';
+          html += '<div class="intg-head"><b>' + escapeHtml(s.source) + '</b>';
+          html += '<span class="intg-badge' + (s.mode === 'auto' ? ' auto' : '') + '">' + escapeHtml(s.mode || 'off') + '</span>';
+          if (s.synced_at) html += '<span>' + s.count + ' item' + (s.count === 1 ? '' : 's') + ' · synced ' + relTime(s.synced_at) + '</span>';
+          else html += '<span>not synced yet</span>';
+          if (s.error) html += '<span class="intg-badge err" title="' + escapeHtml(s.error) + '">error</span>';
+          html += '</div>';
+          if (!s.synced_at) {
+            html += '<div class="intg-empty">Enabled but not synced. Run <code>/devcortex:integrations</code> in a Claude session (it pulls via MCP).</div>';
+          } else if (!s.items || !s.items.length) {
+            html += '<div class="intg-empty">No items.</div>';
+          } else {
+            for (var j = 0; j < s.items.length; j++) {
+              var it = s.items[j];
+              var label = (it.key || '') + ': ' + (it.title || '');
+              html += '<div class="intg-item">';
+              html += '<span class="k">' + escapeHtml(it.key || '') + '</span>';
+              if (it.url) html += '<a class="t" href="' + escapeHtml(it.url) + '" target="_blank" rel="noopener">' + escapeHtml(it.title || '') + '</a>';
+              else html += '<span class="t">' + escapeHtml(it.title || '') + '</span>';
+              if (it.status) html += '<span class="s">' + escapeHtml(it.status) + '</span>';
+              if (canQueue) html += '<button class="act intg-queue" data-label="' + escapeHtml(label) + '">→ Task</button>';
+              html += '</div>';
+            }
+          }
+          html += '</div>';
+        }
+        body.innerHTML = html;
+      }
+
       function renderLedger(rows) {
         var el = document.getElementById('ledgerList');
         if (!rows || rows.length === 0) {
@@ -1538,6 +1616,24 @@
       document.getElementById('composerQuick').addEventListener('click', function() { composerRun('quick'); });
       document.getElementById('composerTask').addEventListener('click', function() { composerRun('new-task'); });
       document.getElementById('composerNote').addEventListener('click', function() { composerRun('note'); });
+
+      // Integrations: queue an external item as a devcortex task (suggest/auto modes).
+      function integrationsHint(msg, cls) {
+        var h = document.getElementById('integrationsHint');
+        if (h) { h.textContent = msg; h.className = 'composer-hint' + (cls ? ' ' + cls : ''); }
+      }
+      document.getElementById('integrationsBody').addEventListener('click', function(e) {
+        var btn = e.target.closest ? e.target.closest('.intg-queue') : null;
+        if (!btn) return;
+        var label = btn.getAttribute('data-label') || '';
+        if (label.length < 3) { integrationsHint('Item has no usable title.', 'err'); return; }
+        btn.disabled = true;
+        integrationsHint('Queuing "' + label.slice(0, 60) + '"…');
+        uiPost('/api/action', { action: 'new-task', text: label }).then(function(res) {
+          if (res.ok) integrationsHint('Queued ✓ devcortex ' + (res.argv ? res.argv.join(' ') : 'new-task'), 'ok');
+          else { integrationsHint('Error: ' + (res.error || 'failed'), 'err'); btn.disabled = false; }
+        }).catch(function(err) { integrationsHint('Request failed: ' + err, 'err'); btn.disabled = false; });
+      });
 
       // ── Docs: read artifacts, edit human docs ─────────────────
       var docsProject = '__none__';
@@ -1768,7 +1864,7 @@
       }
       function answerCheckpoint(answer) {
         if (!currentCheckpoint) return;
-        uiPost('/api/checkpoint', { id: currentCheckpoint.id, answer: answer }).then(function(res) {
+        uiPost('/api/checkpoint', { project: selectedProject, id: currentCheckpoint.id, answer: answer }).then(function(res) {
           if (res.ok) { document.getElementById('ckpt').style.display = 'none'; document.getElementById('ckptInput').value = ''; currentCheckpoint = null; }
           else alert('Answer failed: ' + (res.error || 'unknown'));
         });
