@@ -409,7 +409,15 @@ function buildCheckpointInstructions() {
     '',
     '### checkpoint:human-action',
     'When a truly unavoidable manual step is needed (email link, 2FA code).',
-    'Output what automation was attempted and the single manual step needed.'
+    'Output what automation was attempted and the single manual step needed.',
+    '',
+    '### Blocking on a human answer (dashboard-answerable)',
+    'To pause and WAIT for a decision that the live dashboard can answer, run:',
+    '```bash',
+    'npx devcortex checkpoint --ask \'{"question":"...","options":["A","B"],"context":"..."}\'',
+    '```',
+    'This blocks until a human answers (in the dashboard or via `--status`), then prints',
+    'the chosen answer on stdout. Read that answer and continue accordingly.'
   ].join('\n');
 }
 

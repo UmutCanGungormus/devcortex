@@ -650,6 +650,24 @@
     .plan-act { font-family: var(--mono); font-size: 0.62rem; color: var(--text-mute); border: 1px solid var(--line); border-radius: 4px; padding: 0.05rem 0.35rem; cursor: pointer; background: transparent; }
     .plan-act:hover { color: var(--signal); border-color: rgba(56,214,200,0.5); }
 
+    /* Checkpoint banner */
+    .ckpt { max-width: 1440px; margin: 0 auto; width: 100%; padding: 0 1.75rem 0.5rem; }
+    .ckpt-inner {
+      background: linear-gradient(180deg, rgba(231,180,60,0.10), transparent), var(--surface);
+      border: 1px solid rgba(231,180,60,0.45); border-radius: 14px; padding: 1rem 1.2rem;
+      box-shadow: 0 0 0 1px rgba(231,180,60,0.12) inset;
+    }
+    .ckpt-head { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--warn); display: flex; align-items: center; gap: 0.5rem; }
+    .ckpt-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 8px 1px rgba(231,180,60,0.8); animation: pulse-dot 1.2s ease-in-out infinite; }
+    .ckpt-proj { color: var(--text-mute); }
+    .ckpt-q { font-size: 1rem; font-weight: 600; margin: 0.5rem 0 0.3rem; color: var(--text); }
+    .ckpt-ctx { font-size: 0.82rem; color: var(--text-dim); margin-bottom: 0.5rem; white-space: pre-wrap; }
+    .ckpt-opts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }
+    .ckpt-opt { background: var(--warn); color: var(--ink); border: none; border-radius: 8px; padding: 0.5rem 0.9rem; font-weight: 600; font-size: 0.84rem; cursor: pointer; }
+    .ckpt-opt:hover { filter: brightness(1.1); }
+    .ckpt-input { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0.55rem 0.75rem; font-family: var(--sans); font-size: 0.86rem; margin-top: 0.4rem; }
+    .ckpt-input:focus { outline: none; border-color: rgba(231,180,60,0.55); }
+
     /* Command palette */
     .palette-overlay {
       display: none; position: fixed; inset: 0; background: rgba(5,7,12,0.6);
@@ -767,6 +785,19 @@
 
   <!-- Fleet overview (global mode): every project at a glance -->
   <div class="fleet" id="fleet"></div>
+
+  <!-- Checkpoint banner: an agent is waiting for human input -->
+  <div class="ckpt" id="ckpt" style="display:none">
+    <div class="ckpt-inner">
+      <div class="ckpt-head"><span class="ckpt-pulse"></span> Awaiting input <span class="ckpt-proj" id="ckptProj"></span></div>
+      <div class="ckpt-q" id="ckptQ"></div>
+      <div class="ckpt-ctx" id="ckptCtx" style="display:none"></div>
+      <div class="ckpt-opts" id="ckptOpts"></div>
+      <div class="ckpt-free">
+        <input id="ckptInput" class="ckpt-input" type="text" placeholder="…or type a custom answer and press Enter" autocomplete="off" />
+      </div>
+    </div>
+  </div>
 
   <!-- Command palette (Cmd/Ctrl-K) -->
   <div class="palette-overlay" id="paletteOverlay">
@@ -1074,6 +1105,7 @@
         renderCostByAgent(s.costBreakdown);
         if (s.ledger && s.ledger.length) renderLedger(s.ledger);
         renderActiveAgent(s.activeAgent);
+        renderCheckpoint(s.checkpoint);
         renderLog(s.events);
         renderCostChart(s.costAnalytics);
 
@@ -1717,6 +1749,36 @@
           renderLedger(res.entries);
         }).catch(function() {});
       }
+
+      // ── Checkpoint (human-in-the-loop) ────────────────────────
+      var currentCheckpoint = null;
+      function renderCheckpoint(cp) {
+        var banner = document.getElementById('ckpt');
+        if (!cp || !cp.id) { banner.style.display = 'none'; currentCheckpoint = null; return; }
+        if (currentCheckpoint && currentCheckpoint.id === cp.id) return; // don't clobber typing
+        currentCheckpoint = cp;
+        banner.style.display = '';
+        document.getElementById('ckptProj').textContent = selectedProject ? ('· ' + selectedProject.split('/').pop()) : '';
+        document.getElementById('ckptQ').textContent = cp.question || '(no question)';
+        var ctx = document.getElementById('ckptCtx');
+        if (cp.context) { ctx.style.display = ''; ctx.textContent = cp.context; } else { ctx.style.display = 'none'; }
+        document.getElementById('ckptOpts').innerHTML = (cp.options || []).map(function(o) {
+          return '<button class="ckpt-opt" data-ans="' + escapeAttr(String(o)) + '">' + escapeHtml(String(o)) + '</button>';
+        }).join('');
+      }
+      function answerCheckpoint(answer) {
+        if (!currentCheckpoint) return;
+        uiPost('/api/checkpoint', { id: currentCheckpoint.id, answer: answer }).then(function(res) {
+          if (res.ok) { document.getElementById('ckpt').style.display = 'none'; document.getElementById('ckptInput').value = ''; currentCheckpoint = null; }
+          else alert('Answer failed: ' + (res.error || 'unknown'));
+        });
+      }
+      document.getElementById('ckptOpts').addEventListener('click', function(e) {
+        var b = e.target.closest('.ckpt-opt'); if (b) answerCheckpoint(b.getAttribute('data-ans'));
+      });
+      document.getElementById('ckptInput').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { var v = e.target.value.trim(); if (v) answerCheckpoint(v); }
+      });
 
       // ── Roadmap flow ──────────────────────────────────────────
       function renderRoadmap(phases) {

@@ -93,6 +93,7 @@ function collectState(devcortexDir, opts = {}) {
     costBreakdown: safeRead(() => getAgentBreakdown(metrics) || [], []),
     costAnalytics: safeRead(() => buildCostAnalytics(metrics, state), { series: [], byPhase: [], projection: null }),
     activeAgent: safeRead(() => deriveActiveAgent(state, lock, events), null),
+    checkpoint: safeRead(() => require('./checkpoint.cjs').readRequest(devcortexDir), null),
     health: { stateValid: !!state.$schema }
   };
 }
@@ -383,6 +384,7 @@ function collectAllProjects(opts = {}) {
       budgetPct: it.snap.cost?.pctUsed || 0,
       budgetStatus: it.snap.cost?.status || 'ok',
       stuck: !!(it.snap.stuck && it.snap.stuck.detected),
+      awaitingInput: !!it.snap.checkpoint,
       activeAgent: it.snap.activeAgent ? it.snap.activeAgent.agent : null,
       milestone: it.snap.milestone?.current || null,
       active: it.active

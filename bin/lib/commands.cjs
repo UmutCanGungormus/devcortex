@@ -201,6 +201,16 @@ const COMMANDS = [
     args: '  <description>        Issue description or error message\n  --list               List existing debug sessions\n  --resume <session>   Resume an existing debug session'
   },
   {
+    name: 'checkpoint',
+    description: 'Human-in-the-loop gate: pause for input and resume on answer',
+    usage: 'devcortex checkpoint --ask <json> | --status | --clear',
+    group: 'Lifecycle',
+    implemented: true,
+    needsState: true,
+    handler: './lib/commands/checkpoint.cjs',
+    args: '  --ask <json>      Post a checkpoint and block until answered (agent use)\n  --timeout <secs>  Max wait for --ask (default 1800)\n  --status          Show the pending checkpoint\n  --clear           Remove any pending checkpoint'
+  },
+  {
     name: 'audit',
     description: 'Audit milestone with cross-phase integration verification',
     usage: 'devcortex audit [--phase <n>] [--json] [--auto-fix]',
