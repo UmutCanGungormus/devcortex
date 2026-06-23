@@ -7,7 +7,7 @@ const { readState, writeState, atomicWriteSync } = require('./state.cjs');
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
-const CATEGORIES = ['Workflow', 'Models', 'Enforcement', 'Monitoring', 'Complexity', 'Storm', 'ADR', 'Budget', 'Timeout', 'Dashboard'];
+const CATEGORIES = ['Workflow', 'Models', 'Enforcement', 'Monitoring', 'Complexity', 'Storm', 'ADR', 'Budget', 'Timeout', 'Dashboard', 'Integrations', 'Checkpoint'];
 
 const SCHEMA = {
   'mode': { type: 'enum', values: ['interactive', 'yolo', 'auto'], default: 'interactive', category: 'Workflow', description: 'Execution mode preset (sets multiple flags)' },
@@ -46,6 +46,12 @@ const SCHEMA = {
   'auto.max_operations': { type: 'number', default: 100, min: 10, max: 1000, category: 'Workflow', description: 'Max operations (commits/writes) per auto session' },
   'auto.max_duration_minutes': { type: 'number', default: 120, min: 10, max: 480, category: 'Workflow', description: 'Max auto session duration in minutes' },
   'auto.budget_multiplier': { type: 'number', default: 0.5, min: 0.1, max: 1.0, category: 'Workflow', description: 'Fraction of budget ceiling used for auto pre-flight check' },
+  'integrations.jira.mode': { type: 'enum', values: ['off', 'show', 'suggest', 'auto'], default: 'off', category: 'Integrations', description: 'Jira sync level (off|show|suggest=manual queue button|auto=auto-queue tasks)' },
+  'integrations.jira.jql': { type: 'string', default: 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC', category: 'Integrations', description: 'JQL used by the integrations skill to pull Jira issues' },
+  'integrations.figma.mode': { type: 'enum', values: ['off', 'show', 'suggest', 'auto'], default: 'off', category: 'Integrations', description: 'Figma sync level (off|show|suggest|auto)' },
+  'integrations.figma.file_key': { type: 'string', default: '', category: 'Integrations', description: 'Figma file key the integrations skill pulls frames/comments from' },
+  'integrations.poll_minutes': { type: 'number', default: 10, min: 1, max: 240, category: 'Integrations', description: 'Suggested /loop interval (minutes) for the integrations sync skill' },
+  'checkpoint.route': { type: 'enum', values: ['auto', 'dashboard', 'native'], default: 'auto', category: 'Checkpoint', description: 'Where devcortex-flow blocking questions go: auto=TTY-detect (headless->dashboard, interactive->native picker); dashboard=always the dashboard checkpoint banner; native=always the in-terminal AskUserQuestion picker' },
 };
 
 const PROFILES = {
