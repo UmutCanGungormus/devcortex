@@ -11,12 +11,19 @@ STATE="$DEVCORTEX_DIR/devcortex.json"
 # Export STATE path early so inline Node.js can access it (needed by git push gate)
 export DEVCORTEX_STATE_PATH="$STATE"
 
-# Timeout wrapper: kill hook after 5 seconds to prevent Claude Code "hook error"
-# SIGTERM trap ensures timed-out hook always exits 0 (allow) rather than unpredictable exit code
-trap 'exit 0' TERM
-( sleep 5 && kill $$ 2>/dev/null ) &
+# Timeout watchdog: kill the hook after 5s so it never hangs Claude Code.
+# FAIL-CLOSED: a timeout only fires on the slow mutation-check path (reads exit
+# immediately via the case below), so on timeout we BLOCK (exit 2) rather than
+# silently allow. A gate that fails open is not a gate.
+trap 'exit 2' TERM
+# Redirect the watchdog's fds away from the captured stdout/stderr pipes — else
+# its `sleep` holds those pipes open and the caller blocks the full 5s even
+# after the hook has already exited.
+( sleep 5 && kill $$ 2>/dev/null ) >/dev/null 2>&1 &
 WATCHDOG_PID=$!
-trap "kill $WATCHDOG_PID 2>/dev/null; exit 0" EXIT
+# Cleanup ONLY — must NOT force an exit code here, or it overrides the explicit
+# `exit 2` block decisions below (this previously defeated the entire gate).
+trap "kill $WATCHDOG_PID 2>/dev/null" EXIT
 
 # Capture stdin once (Claude Code sends tool input as JSON on stdin)
 HOOK_INPUT=$(cat)
@@ -34,7 +41,7 @@ case "$CLAUDE_TOOL_NAME" in
 
           // Safe commands — only if entire command has no shell operators that could write files
           const isSafe =
-            /^(npx\\s+devcortex|node\\s+--test|npm\\s+(test|run))\\b[^|;&>$\`()]*$/.test(cmd) ||
+            /^(npx\\s+devcortex|node\\s+--test|npm\\s+test|npm\\s+run\\s+(?:test|lint|typecheck|type-check|check|format))\\b[^|;&>$\`()]*$/.test(cmd) ||
             /^git\\s+(?:status|log|diff|show|branch|fetch|remote|rev-parse|ls-files|blame|shortlog|describe|tag)\\b[^|;&>$\`()]*$/.test(cmd) ||
             /^(ls|cat|head|tail|grep|rg|find|which|type|pwd|wc|diff|file|stat)\\b[^|;&>$\`()]*$/.test(cmd) ||
             /^echo\\b[^|;&>$\`()]*$/.test(cmd) ||
@@ -152,6 +159,9 @@ case "$CLAUDE_TOOL_NAME" in
             /\\bunzip\\b/,                 // unzip writes files
             // Destructive xargs pipelines
             /\\bxargs\\b.*\\b(?:rm|mv|cp)\\b/, // xargs with rm/mv/cp
+            // Arbitrary package scripts (test/lint/typecheck are allow-listed above
+            // and return before this point); anything else may write files.
+            /(?:^|[|;&])\\s*(?:npm|pnpm|yarn)\\s+run\\b/,
           ];
 
           // Check if any mutation pattern matches
