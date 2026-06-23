@@ -48,7 +48,9 @@ async function run(args = [], opts = {}) {
     const timeoutMs = toIdx >= 0 ? Math.max(10, parseInt(args[toIdx + 1], 10) || 1800) * 1000 : undefined;
 
     const ans = cp.ask(devcortexDir, req, { timeoutMs });
-    if (!ans) { error('Checkpoint timed out with no answer.'); return { action: 'checkpoint-timeout' }; }
+    // Emit the action on stdout (like every other branch) so a calling agent can
+    // see `checkpoint-timeout` and fall back, not just a stderr line it won't parse.
+    if (!ans) { output({ action: 'checkpoint-timeout' }, '[devcortex] checkpoint timed out with no answer'); return { action: 'checkpoint-timeout' }; }
     output({ action: 'checkpoint-answered', answer: ans.answer, raw: ans }, `[devcortex] checkpoint answer: ${ans.answer}`);
     return { action: 'checkpoint-answered', answer: ans.answer };
   }
