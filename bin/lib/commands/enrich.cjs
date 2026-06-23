@@ -7,6 +7,7 @@ const { output, error, prefix } = require('../core.cjs');
 const { detectProject } = require('../detect.cjs');
 const { getCatalogEntry } = require('../stack-catalog.cjs');
 const { generateSpecialistAgents, cleanSpecialistAgents } = require('../agent-generator.cjs');
+const { generateStackSkills, cleanStackSkills } = require('../skill-builder.cjs');
 
 /**
  * Enrich command — generates specialist agents, stack profile,
@@ -29,13 +30,14 @@ async function run(args = [], opts = {}) {
 
   if (isClean) {
     const removed = cleanSpecialistAgents(cwd);
+    const skillsRemoved = cleanStackSkills(cwd);
     const cachePath = path.join(devcortexDir, 'stack');
     if (fs.existsSync(cachePath)) {
       fs.rmSync(cachePath, { recursive: true, force: true });
     }
     return output(
-      { action: 'enrich-cleaned', removed },
-      prefix(`Cleaned ${removed} specialist agents and stack cache.`)
+      { action: 'enrich-cleaned', removed, skills_removed: skillsRemoved },
+      prefix(`Cleaned ${removed} specialist agents, ${skillsRemoved} skills, and stack cache.`)
     );
   }
 
@@ -61,6 +63,15 @@ async function run(args = [], opts = {}) {
     return { action: 'error', error: 'agent-generation-failed', recovery: 'Check .claude/agents/ directory permissions' };
   }
 
+  // Generate model-triggered stack Skills (auto-load framework guardrails)
+  let skillResult = { generated: [] };
+  try {
+    skillResult = generateStackSkills(cwd, detection);
+  } catch (e) {
+    // Non-fatal: skills are an enhancement, not required for the pipeline.
+    process.stderr.write(`[devcortex] Warning: skill generation failed: ${e.message}\n`);
+  }
+
   // Create stack cache directory
   const stackDir = path.join(devcortexDir, 'stack');
   try {
@@ -78,7 +89,8 @@ async function run(args = [], opts = {}) {
     context7Id: entry?.context7Id || null,
     version: detection?.stack?.version || null,
     enrichedAt: new Date().toISOString(),
-    agents: agentResult.generated
+    agents: agentResult.generated,
+    skills: skillResult.generated
   };
 
   atomicWriteSync(path.join(stackDir, 'profile.json'), JSON.stringify(profile, null, 2));
@@ -91,6 +103,7 @@ async function run(args = [], opts = {}) {
   const humanLines = [
     prefix(`Enriched project for ${framework}`),
     prefix(`Specialist agents: ${agentResult.generated.length > 0 ? agentResult.generated.join(', ') : 'none (no catalog entry)'}`),
+    prefix(`Model-triggered skills: ${skillResult.generated.length > 0 ? skillResult.generated.join(', ') : (skillResult.skipped ? 'already present' : 'none')}`),
     prefix(`Capabilities: ${profile.capabilities.join(', ') || 'generic'}`),
     prefix(`Context7 ID: ${profile.context7Id || 'not mapped'}`),
     '',

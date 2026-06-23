@@ -327,12 +327,16 @@ Before a phase completes, an execution audit scores the result: plan completion 
 
 ### Wave-aware execution
 
-Plans tagged `wave: N` in frontmatter are grouped. Independent plans in the same wave run in **parallel worktrees / subagents**:
+Plans tagged `wave: N` in frontmatter are grouped. When a wave holds multiple independent plans, `execute` fans them out: it builds a full executor prompt **per plan**, isolates each in its own git worktree (default), and emits an explicit **orchestration contract** so all executors spawn in a single turn and run concurrently — instead of dripping one plan per invocation. A **join** step then merges each worktree, spot-checks each plan, records per-plan pass/fail to `wave-status-{W}.json`, and re-queues only the failures.
 
 ```bash
-/devcortex:execute                 # wave-aware: parallel plans spawn parallel executors
-/devcortex:execute --worktree      # execute in an isolated worktree branch, merge on success
+/devcortex:execute                       # wave-aware: parallel plans fan out into concurrent executors
+/devcortex:execute --wave-join 1         # merge + spot-check + advance after a parallel wave finishes
+/devcortex:execute --no-wave-isolation   # run parallel plans in the shared tree (no per-plan worktree)
+/devcortex:execute --worktree            # single-plan isolated worktree branch, merge on success
 ```
+
+The wave manifest is cached per phase (`.manifest.json`, keyed by file mtimes) so plan/wave discovery no longer re-reads every PLAN body on each command.
 
 ---
 

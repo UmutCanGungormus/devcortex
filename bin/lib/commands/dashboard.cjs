@@ -24,12 +24,23 @@ async function run(args = [], opts = {}) {
       status: { type: 'boolean', default: false },
       port: { type: 'string' },
       json: { type: 'boolean', default: false },
-      watch: { type: 'boolean', default: false }
+      watch: { type: 'boolean', default: false },
+      global: { type: 'boolean', default: false }
     },
     strict: false
   });
 
-  const devcortexDir = opts.devcortexDir || path.join(process.cwd(), '.devcortex');
+  // In --global mode the dashboard spans every devcortex project on the system,
+  // so it is not tied to one project. Bookkeeping (the .dashboard-port file)
+  // lives in the global ~/.devcortex store instead of a project dir.
+  let devcortexDir;
+  if (values.global) {
+    const { ledgerDir } = require('../ledger.cjs');
+    devcortexDir = ledgerDir();
+    try { fs.mkdirSync(devcortexDir, { recursive: true }); } catch { /* */ }
+  } else {
+    devcortexDir = opts.devcortexDir || path.join(process.cwd(), '.devcortex');
+  }
   const state = readState(devcortexDir);
 
   if (values.stop) return handleStop(devcortexDir);
@@ -38,8 +49,8 @@ async function run(args = [], opts = {}) {
   if (values.browser) {
     const { startDashboardServer } = require('../dashboard-server.cjs');
     const port = values.port ? parseInt(values.port, 10) : undefined;
-    const result = await startDashboardServer(devcortexDir, port, true);
-    console.log(prefix(`Dashboard server running at ${result.url}`));
+    const result = await startDashboardServer(devcortexDir, port, true, { global: values.global });
+    console.log(prefix(`Dashboard server running at ${result.url}${values.global ? ' (global — all projects)' : ''}`));
     console.log(prefix('Press Ctrl+C to stop'));
 
     process.on('SIGINT', () => {
