@@ -392,4 +392,4 @@ function collectAllProjects(opts = {}) {
   return { projects, snapshots };
 }
 
-module.exports = { collectState, discoverProjects, collectAllProjects, isActiveSnapshot };
+module.exports = { collectState, discoverProjects, collectAllProjects, isActiveSnapshot, collectLedger };
