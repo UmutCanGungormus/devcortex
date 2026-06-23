@@ -93,7 +93,8 @@ function collectState(devcortexDir, opts = {}) {
     costBreakdown: safeRead(() => getAgentBreakdown(metrics) || [], []),
     costAnalytics: safeRead(() => buildCostAnalytics(metrics, state), { series: [], byPhase: [], projection: null }),
     activeAgent: safeRead(() => deriveActiveAgent(state, lock, events), null),
-    checkpoint: safeRead(() => require('./checkpoint.cjs').readRequest(devcortexDir), null),
+    checkpoint: safeRead(() => require('./checkpoint.cjs').readFresh(devcortexDir), null),
+    integrations: safeRead(() => require('./integrations.cjs').readIntegrations(devcortexDir), { sources: [], anyConfigured: false }),
     health: { stateValid: !!state.$schema }
   };
 }
