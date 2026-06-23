@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { getCatalogEntry } = require('./stack-catalog.cjs');
+const { findFrameworkPattern } = require('./stack-expert.cjs');
 
 /**
  * Generate specialist agent markdown files from the stack catalog.
@@ -19,6 +20,10 @@ function generateSpecialistAgents(cwd, detection) {
 
   const entry = getCatalogEntry(framework);
   if (!entry || !entry.agents || entry.agents.length === 0) return { generated: [], framework };
+
+  // Pull the deep framework knowledge so specialists carry real guardrails,
+  // not just their one-line focus.
+  const fw = findFrameworkPattern(framework) || {};
 
   const agentsDir = path.join(cwd, '.claude', 'agents');
   try {
@@ -66,6 +71,11 @@ function generateSpecialistAgents(cwd, detection) {
       '- Write tests for all new code',
       '- Do NOT modify files outside your scope unless explicitly asked',
       '',
+      ...(fw.antiPatterns ? ['## Anti-patterns — AVOID', fw.antiPatterns, ''] : []),
+      ...(Array.isArray(fw.commonBugs) && fw.commonBugs.length
+        ? ['## Common bugs to guard against', ...fw.commonBugs.map(b => `- ${b}`), ''] : []),
+      ...(Array.isArray(fw.verificationRules) && fw.verificationRules.length
+        ? ['## Before declaring done, verify', ...fw.verificationRules.map(r => `- ${r}`), ''] : []),
       '## Completion Marker',
       '```',
       '## SPECIALIST COMPLETE',
