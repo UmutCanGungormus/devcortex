@@ -155,17 +155,22 @@
       max-width: 1440px;
       margin: 0 auto;
       padding: 1.5rem 1.75rem 2.5rem;
+      overflow-y: auto;
+    }
+
+    /* Each section pane is the 2-col grid (the old .grid behavior), so within a
+       pane cards still pack two-up and .card-wide spans full width. */
+    .section-pane {
       display: grid;
       grid-template-columns: 1fr 1fr;
       grid-auto-rows: min-content;
       gap: 1.1rem;
-      overflow-y: auto;
     }
 
     .card-wide { grid-column: 1 / -1; }
 
     @media (max-width: 900px) {
-      .grid { grid-template-columns: 1fr; }
+      .section-pane { grid-template-columns: 1fr; }
     }
 
     .card {
@@ -849,6 +854,7 @@
   </div>
 
   <div class="grid">
+   <section class="section-pane" data-section="overview">
     <!-- Project Info -->
     <div class="card card-project" id="projectCard">
       <h2>Project</h2>
@@ -940,6 +946,43 @@
       </div>
     </div>
 
+    <!-- Waves -->
+    <div class="card card-wide">
+      <h2>Waves <span id="waveCounter" style="color:var(--text-dim);font-weight:400"></span></h2>
+      <div id="waveList"><span class="empty-note">No waves in current phase</span></div>
+    </div>
+   </section>
+
+   <section class="section-pane" data-section="activity">
+    <!-- Live Log: real-time event stream -->
+    <div class="card card-wide">
+      <h2>Live Log <span>real-time events</span></h2>
+      <ul class="log-list" id="logList"><li class="empty-note">No events yet</li></ul>
+    </div>
+
+    <!-- Activity Ledger -->
+    <div class="card card-wide">
+      <h2>Activity Ledger <span>cross-session</span></h2>
+      <ul class="ledger-list" id="ledgerList"><li class="empty-note">No activity recorded</li></ul>
+    </div>
+   </section>
+
+   <section class="section-pane" data-section="cost">
+    <!-- Cost by Agent -->
+    <div class="card">
+      <h2>Cost by Agent</h2>
+      <div id="costByAgent"><span class="empty-note">No cost data</span></div>
+    </div>
+
+    <!-- Cost Analytics: spend over time + burn-down + projection -->
+    <div class="card card-wide">
+      <h2>Cost Analytics <span id="costProjection"></span></h2>
+      <div class="cost-chart-wrap"><svg id="costChart" class="cost-chart" preserveAspectRatio="none"></svg></div>
+      <div id="costByPhase" class="byphase"></div>
+    </div>
+   </section>
+
+   <section class="section-pane" data-section="tools">
     <!-- Control Plane Actions -->
     <div class="card card-wide">
       <h2>Control Plane</h2>
@@ -1000,12 +1043,6 @@
       </div>
     </div>
 
-    <!-- Waves -->
-    <div class="card card-wide">
-      <h2>Waves <span id="waveCounter" style="color:var(--text-dim);font-weight:400"></span></h2>
-      <div id="waveList"><span class="empty-note">No waves in current phase</span></div>
-    </div>
-
     <!-- Git, Worktrees & Parallel Tasks -->
     <div class="card">
       <h2>Git &amp; Worktrees</h2>
@@ -1014,29 +1051,10 @@
       <ul class="mini-list" id="taskList"></ul>
     </div>
 
-    <!-- Cost by Agent -->
-    <div class="card">
-      <h2>Cost by Agent</h2>
-      <div id="costByAgent"><span class="empty-note">No cost data</span></div>
-    </div>
-
-    <!-- Cost Analytics: spend over time + burn-down + projection -->
-    <div class="card card-wide">
-      <h2>Cost Analytics <span id="costProjection"></span></h2>
-      <div class="cost-chart-wrap"><svg id="costChart" class="cost-chart" preserveAspectRatio="none"></svg></div>
-      <div id="costByPhase" class="byphase"></div>
-    </div>
-
     <!-- Quality timeline: verify / review / spec scores per phase -->
     <div class="card card-wide">
       <h2>Quality <span>verify · review · spec, per phase</span></h2>
       <div id="qualityTimeline"><span class="empty-note">No quality data yet</span></div>
-    </div>
-
-    <!-- Live Log: real-time event stream -->
-    <div class="card card-wide">
-      <h2>Live Log <span>real-time events</span></h2>
-      <ul class="log-list" id="logList"><li class="empty-note">No events yet</li></ul>
     </div>
 
     <!-- Changes: git diff vs HEAD -->
@@ -1047,12 +1065,7 @@
       <pre class="diff-stat" id="diffStat">Click Refresh to load the working-tree diff.</pre>
       <pre class="diff-patch" id="diffPatch" style="display:none"></pre>
     </div>
-
-    <!-- Activity Ledger -->
-    <div class="card card-wide">
-      <h2>Activity Ledger <span>cross-session</span></h2>
-      <ul class="ledger-list" id="ledgerList"><li class="empty-note">No activity recorded</li></ul>
-    </div>
+   </section>
   </div>
 
   <script>
