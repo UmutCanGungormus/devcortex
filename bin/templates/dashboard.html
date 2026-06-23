@@ -2002,6 +2002,29 @@
       });
       paletteOverlay.addEventListener('click', function(e) { if (e.target === paletteOverlay) closePalette(); });
 
+      // --- Section tabs: toggle which card pane is visible (chrome stays put) ---
+      var SECTION_KEY = 'devcortex.dashboard.section';
+      var VALID_SECTIONS = ['overview', 'activity', 'cost', 'tools'];
+      function showSection(name) {
+        if (VALID_SECTIONS.indexOf(name) < 0) name = 'overview';
+        document.querySelectorAll('.section-pane').forEach(function(p) {
+          p.style.display = (p.getAttribute('data-section') === name) ? '' : 'none';
+        });
+        document.querySelectorAll('.section-tab').forEach(function(t) {
+          var on = t.getAttribute('data-section') === name;
+          t.classList.toggle('active', on);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        try { localStorage.setItem(SECTION_KEY, name); } catch (e) {}
+      }
+      document.getElementById('sectionTabs').addEventListener('click', function(e) {
+        var b = e.target.closest('.section-tab');
+        if (b) showSection(b.getAttribute('data-section'));
+      });
+      var savedSection;
+      try { savedSection = localStorage.getItem(SECTION_KEY); } catch (e) {}
+      showSection(savedSection || 'overview');
+
       connect();
     })();
   </script>
