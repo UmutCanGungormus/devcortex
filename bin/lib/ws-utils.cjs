@@ -3,8 +3,13 @@
 const crypto = require('node:crypto');
 const net = require('node:net');
 
-// RFC 6455 WebSocket magic string
-const WS_MAGIC = '258EAFA5-E914-47DA-95CA-5AB4085B9ABC';
+// RFC 6455 WebSocket GUID (Section 1.3). This EXACT value is concatenated with
+// the client's Sec-WebSocket-Key before SHA-1 to derive Sec-WebSocket-Accept.
+// A wrong GUID yields a wrong accept value, which lenient clients ignore but
+// every real browser strictly rejects ("Incorrect Sec-WebSocket-Accept") —
+// silently breaking all browser WebSocket UIs. Verified against the RFC test
+// vector in test/ws-utils.test.cjs.
+const WS_MAGIC = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 /**
  * Compute the Sec-WebSocket-Accept value per RFC 6455.
