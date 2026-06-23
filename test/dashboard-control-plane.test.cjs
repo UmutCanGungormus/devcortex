@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { resolveAction, ACTION_ALLOWLIST } = require('../bin/lib/dashboard-server.cjs');
-const { collectState, discoverProjects, collectAllProjects } = require('../bin/lib/dashboard-collector.cjs');
+const { collectState, discoverProjects, collectAllProjects, isActiveSnapshot } = require('../bin/lib/dashboard-collector.cjs');
 const { createDefaultState, writeState } = require('../bin/lib/state.cjs');
 
 function seedProject(root, name) {
@@ -144,4 +144,25 @@ test('collectState exposes T2 panels and never throws on a minimal project', () 
   assert.ok(snap.tasks && Array.isArray(snap.tasks.active), 'tasks present');
   assert.ok(Array.isArray(snap.ledger), 'ledger present');
   assert.ok(Array.isArray(snap.costBreakdown), 'costBreakdown present');
+});
+
+// ─── isActiveSnapshot: live-dot signal (incl. standalone tasks) ─
+
+test('isActiveSnapshot lights for a running phase / auto / lock', () => {
+  assert.equal(isActiveSnapshot({ phases: { status: 'executing' } }), true);
+  assert.equal(isActiveSnapshot({ auto: { active: true } }), true);
+  assert.equal(isActiveSnapshot({ lock: { active: true, stale: false } }), true);
+  assert.equal(isActiveSnapshot({ lock: { active: true, stale: true } }), false, 'stale lock is not active');
+});
+
+test('isActiveSnapshot lights for an active standalone task (task.status, not phase.status)', () => {
+  // A new-task pipeline drives task.status while phases.status stays "planned".
+  const snap = { phases: { status: 'planned' }, tasks: { active: [{ status: 'reviewing' }] } };
+  assert.equal(isActiveSnapshot(snap), true);
+});
+
+test('isActiveSnapshot stays idle when nothing is running', () => {
+  assert.equal(isActiveSnapshot({ phases: { status: 'planned' }, tasks: { active: [{ status: 'completed' }] } }), false);
+  assert.equal(isActiveSnapshot({ tasks: { active: [] } }), false);
+  assert.equal(isActiveSnapshot({}), false);
 });

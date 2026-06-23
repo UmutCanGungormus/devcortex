@@ -341,6 +341,10 @@ function real(p) {
 function isActiveSnapshot(snap) {
   const running = ['executing', 'planning', 'discussing', 'reviewing', 'verifying'];
   if (snap.phases && running.includes(String(snap.phases.status))) return true;
+  // A standalone new-task pipeline drives task.status, not phases.status — a
+  // session grinding on a task must still light the live dot.
+  if (snap.tasks && Array.isArray(snap.tasks.active) &&
+      snap.tasks.active.some(t => running.includes(String(t.status)))) return true;
   if (snap.auto && snap.auto.active) return true;
   if (snap.lock && snap.lock.active && !snap.lock.stale) return true;
   return false;
