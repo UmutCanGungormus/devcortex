@@ -176,6 +176,8 @@ async function run(args = [], opts = {}) {
 
   // Parse --auto-recover flag
   const autoRecover = args.includes('--auto-recover');
+  // Adversarial verification is on by default; --no-adversarial disables it.
+  const adversarial = !args.includes('--no-adversarial');
 
   // Determine phase
   const phaseIdx = args.indexOf('--phase');
@@ -371,7 +373,7 @@ async function run(args = [], opts = {}) {
     ? '\n\n## SUMMARY.md Cross-References\n\n' + summaryPaths.map(s => `- ${s}`).join('\n')
     : '';
 
-  const fullPrompt = prompt + depthInstruction + summarySection;
+  const fullPrompt = prompt + depthInstruction + summarySection + (adversarial ? buildAdversarialSection() : '');
 
   // Cost tracking: canSpend check and recordInvocation
   try {
@@ -413,6 +415,7 @@ async function run(args = [], opts = {}) {
     depth_levels: depthLevelCount,
     depth_config: depthConfig,
     scoring: true,
+    adversarial,
     summary_paths: summaryPaths,
     anti_pattern_scan: apResults
   };
@@ -442,6 +445,7 @@ async function run(args = [], opts = {}) {
     `[devcortex] Artifacts: ${combinedMustHaves.artifacts.length}`,
     `[devcortex] Model: ${model}`,
     `[devcortex] Depth: ${depthConfig} (${depthLevelCount} level${depthLevelCount > 1 ? 's' : ''})`,
+    `[devcortex] Adversarial pass: ${adversarial ? 'on (refute each must_have)' : 'off'}`,
     `[devcortex] Output: ${outputPath}`,
     '',
     'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-verifier") to spawn the verifier. Do NOT use other agent types.',
@@ -654,4 +658,36 @@ function handleLogRecovery(args, logRecoveryIdx, devcortexDir, state) {
   return { action: 'recovery-logged', event };
 }
 
-module.exports = { run };
+/**
+ * Adversarial verification: a mandatory refutation pass appended to the
+ * verifier prompt. Confirmation bias is the main way verification rubber-stamps
+ * broken work; this forces the verifier to actively try to PROVE each must_have
+ * is NOT met before it may mark it verified.
+ * @returns {string}
+ */
+function buildAdversarialSection() {
+  return [
+    '',
+    '## Adversarial Pass (MANDATORY — do this before scoring)',
+    '',
+    'For EACH must_have, switch stance and try to REFUTE it. Confirmation is not',
+    'verification — assume the implementation is lying until the evidence forces',
+    'you to conclude otherwise.',
+    '',
+    '1. State the strongest case that this must_have is NOT actually met.',
+    '2. Hunt for the counter-evidence that would prove it:',
+    '   - Is the artifact real, or a stub / TODO / empty shell / hard-coded stub return?',
+    '   - Is it actually WIRED in (imported and called), or dead code nothing reaches?',
+    '   - Is the behavior covered by a test that genuinely exercises it (not a test',
+    '     asserting `true`, skipped, or never run)? Run the test if you can.',
+    '   - Does it survive an edge/error case, or only the happy path?',
+    '   - For a git-backed project: is the change COMMITTED, or just sitting unstaged?',
+    '3. Only mark a must_have verified if your refutation attempt FAILS — i.e. you',
+    '   could not find counter-evidence. If refutation succeeds or is inconclusive,',
+    '   mark it a GAP with the specific counter-evidence you found.',
+    '',
+    'Record one line per must_have: `<id>: refuted | survived-refutation — <evidence>`.'
+  ].join('\n');
+}
+
+module.exports = { run, buildAdversarialSection };
