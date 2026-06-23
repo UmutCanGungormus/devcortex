@@ -577,6 +577,79 @@
       .progress-fill { transition: none; }
     }
 
+    /* Header: alerts bell + active-agent pill */
+    .bell {
+      background: var(--surface); color: var(--text-dim); border: 1px solid var(--line);
+      border-radius: 999px; padding: 0.32rem 0.7rem; cursor: pointer;
+      font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.04em;
+    }
+    .bell:hover { color: var(--signal); border-color: rgba(56,214,200,0.5); }
+    .bell.on { color: var(--signal); border-color: rgba(56,214,200,0.5); background: var(--signal-dim); }
+    .agent-pill {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.04em;
+      color: var(--warn); padding: 0.32rem 0.7rem; border: 1px solid rgba(231,180,60,0.35);
+      border-radius: 999px; background: rgba(231,180,60,0.08);
+    }
+    .agent-pill .ad { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); animation: pulse-dot 1.4s ease-in-out infinite; }
+
+    /* Fleet overview */
+    .fleet {
+      display: none; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 0.85rem; max-width: 1440px; margin: 0 auto; width: 100%;
+      padding: 1.25rem 1.75rem 0;
+    }
+    .fleet.show { display: grid; }
+    .fleet-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+      padding: 0.85rem 0.95rem; cursor: pointer; transition: border-color 0.15s, transform 0.1s;
+    }
+    .fleet-card:hover { border-color: rgba(56,214,200,0.4); }
+    .fleet-card.active-tab { border-color: var(--signal); box-shadow: 0 0 0 1px rgba(56,214,200,0.18) inset; }
+    .fleet-card.live { border-color: rgba(79,208,138,0.35); }
+    .fleet-card.alert { border-color: rgba(242,99,94,0.5); }
+    .fleet-top { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem; }
+    .fleet-name { font-weight: 600; font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fleet-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-mute); flex: none; }
+    .fleet-card.live .fleet-dot { background: var(--ok); box-shadow: 0 0 7px 0 rgba(79,208,138,0.8); animation: pulse-dot 1.8s ease-in-out infinite; }
+    .fleet-meta { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.7rem; color: var(--text-dim); }
+    .fleet-status { letter-spacing: 0.04em; text-transform: uppercase; }
+    .fleet-flags { margin-top: 0.5rem; display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .fleet-flag { font-family: var(--mono); font-size: 0.62rem; padding: 0.12rem 0.4rem; border-radius: 4px; letter-spacing: 0.06em; }
+    .fleet-flag.stuck { color: var(--bad); background: rgba(242,99,94,0.12); }
+    .fleet-flag.budget { color: var(--warn); background: rgba(231,180,60,0.12); }
+    .fleet-flag.agent { color: var(--signal); background: var(--signal-dim); }
+
+    /* Cost chart */
+    .cost-chart-wrap { width: 100%; height: 120px; }
+    .cost-chart { width: 100%; height: 120px; display: block; }
+    .byphase { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .byphase .bp { font-family: var(--mono); font-size: 0.7rem; color: var(--text-dim); padding: 0.25rem 0.55rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); }
+    .byphase .bp b { color: var(--text); }
+    #costProjection { font-family: var(--mono); font-size: 0.72rem; color: var(--text-mute); letter-spacing: normal; text-transform: none; }
+
+    /* Live log */
+    .log-list { list-style: none; max-height: 280px; overflow-y: auto; font-family: var(--mono); }
+    .log-list li { display: flex; gap: 0.7rem; padding: 0.28rem 0; font-size: 0.74rem; border-bottom: 1px solid var(--line-soft); }
+    .log-list li:last-child { border-bottom: none; }
+    .log-list .lt { color: var(--text-mute); white-space: nowrap; }
+    .log-list .ltype { color: var(--signal); min-width: 130px; }
+    .log-list .ld { color: var(--text-dim); }
+
+    /* Diff */
+    .diff-stat { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.75rem 0.85rem; font-family: var(--mono); font-size: 0.74rem; color: var(--text-dim); white-space: pre-wrap; max-height: 160px; overflow: auto; }
+    .diff-patch { margin-top: 0.6rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.75rem 0.85rem; font-family: var(--mono); font-size: 0.72rem; line-height: 1.5; white-space: pre; overflow: auto; max-height: 420px; }
+    .diff-patch .add { color: var(--ok); }
+    .diff-patch .del { color: var(--bad); }
+    .diff-patch .hunk { color: var(--signal); }
+    .diff-patch .meta { color: var(--text-mute); }
+
+    /* Per-plan actions in waves */
+    .wave-plan { position: relative; }
+    .plan-acts { display: inline-flex; gap: 0.25rem; margin-left: 0.35rem; }
+    .plan-act { font-family: var(--mono); font-size: 0.62rem; color: var(--text-mute); border: 1px solid var(--line); border-radius: 4px; padding: 0.05rem 0.35rem; cursor: pointer; background: transparent; }
+    .plan-act:hover { color: var(--signal); border-color: rgba(56,214,200,0.5); }
+
     /* Mini & ledger lists */
     .mini-list { list-style: none; }
     .mini-list li { font-size: 0.8rem; padding: 0.35rem 0; border-bottom: 1px solid var(--line-soft); display: flex; justify-content: space-between; gap: 0.5rem; }
@@ -609,6 +682,8 @@
   <header>
     <h1>Devcortex Dashboard</h1>
     <div class="header-right">
+      <span class="agent-pill" id="agentPill" style="display:none"></span>
+      <button class="bell" id="bellBtn" title="Enable desktop alerts">🔔 Alerts</button>
       <span class="timestamp" id="timestamp"></span>
       <div class="status">
         <div class="status-dot" id="statusDot"></div>
@@ -619,6 +694,9 @@
 
   <!-- Project tab strip (shown only in global / multi-project mode) -->
   <div class="tabs" id="tabBar"></div>
+
+  <!-- Fleet overview (global mode): every project at a glance -->
+  <div class="fleet" id="fleet"></div>
 
   <div class="grid">
     <!-- Project Info -->
@@ -778,9 +856,31 @@
       <div id="costByAgent"><span class="empty-note">No cost data</span></div>
     </div>
 
+    <!-- Cost Analytics: spend over time + burn-down + projection -->
+    <div class="card card-wide">
+      <h2>Cost Analytics <span id="costProjection"></span></h2>
+      <div class="cost-chart-wrap"><svg id="costChart" class="cost-chart" preserveAspectRatio="none"></svg></div>
+      <div id="costByPhase" class="byphase"></div>
+    </div>
+
+    <!-- Live Log: real-time event stream -->
+    <div class="card card-wide">
+      <h2>Live Log <span>real-time events</span></h2>
+      <ul class="log-list" id="logList"><li class="empty-note">No events yet</li></ul>
+    </div>
+
+    <!-- Changes: git diff vs HEAD -->
+    <div class="card card-wide">
+      <h2>Changes <span>git diff vs HEAD</span>
+        <button class="act" id="diffRefresh" style="margin-left:auto;font-size:0.66rem;padding:0.3rem 0.6rem">Refresh</button>
+      </h2>
+      <pre class="diff-stat" id="diffStat">Click Refresh to load the working-tree diff.</pre>
+      <pre class="diff-patch" id="diffPatch" style="display:none"></pre>
+    </div>
+
     <!-- Activity Ledger -->
     <div class="card card-wide">
-      <h2>Activity Ledger <span style="color:var(--text-dim);font-weight:400;font-size:0.8rem">(cross-session)</span></h2>
+      <h2>Activity Ledger <span>cross-session</span></h2>
       <ul class="ledger-list" id="ledgerList"><li class="empty-note">No activity recorded</li></ul>
     </div>
   </div>
@@ -824,6 +924,7 @@
           try { msg = JSON.parse(event.data); } catch(e) { return; }
           if (msg.type === 'state' && msg.data) {
             document.getElementById('tabBar').classList.remove('show');
+            document.getElementById('fleet').classList.remove('show');
             render(msg.data);
           } else if (msg.type === 'multi' && msg.data) {
             renderMulti(msg.data);
@@ -879,6 +980,9 @@
         renderWorktreesAndTasks(s.worktrees, s.tasks);
         renderCostByAgent(s.costBreakdown);
         renderLedger(s.ledger);
+        renderActiveAgent(s.activeAgent);
+        renderLog(s.events);
+        renderCostChart(s.costAnalytics);
 
         // Interactive panels: refresh the doc list when the project changes
         loadDocs();
@@ -891,7 +995,11 @@
       // ── Global (multi-project) mode: tab strip ────────────────
       function renderMulti(data) {
         multiData = data;
-        var projects = data.projects || [];
+        // Stable tab order (by path) so tabs never jump as the server re-sorts
+        // by activity each push — otherwise the clicked tab appears to "move".
+        var projects = (data.projects || []).slice().sort(function(a, b) {
+          return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+        });
         var bar = document.getElementById('tabBar');
         if (projects.length === 0) {
           bar.classList.remove('show');
@@ -899,11 +1007,11 @@
         }
         bar.classList.add('show');
 
-        // Keep the current selection if still present; else pick the first
-        // (which is the most-active/most-recent, server-sorted).
+        // Keep the current selection if still present; else pick the most-active
+        // (server sends active-first, so data.projects[0] is the best default).
         var paths = projects.map(function(p) { return p.path; });
         if (!selectedProject || paths.indexOf(selectedProject) < 0) {
-          selectedProject = projects[0].path;
+          selectedProject = (data.projects[0] && data.projects[0].path) || projects[0].path;
         }
 
         var html = '<span class="tabs-label">Projects</span>';
@@ -918,8 +1026,71 @@
         }
         bar.innerHTML = html;
 
+        renderFleet(data.projects || []);
+        checkAlerts(data.projects || []);
+
         var snap = data.snapshots ? data.snapshots[selectedProject] : null;
         if (snap) render(snap);
+      }
+
+      function renderFleet(projects) {
+        var fleet = document.getElementById('fleet');
+        if (!projects.length) { fleet.classList.remove('show'); return; }
+        fleet.classList.add('show');
+        var html = '';
+        for (var i = 0; i < projects.length; i++) {
+          var p = projects[i];
+          var alert = p.stuck || p.budgetStatus === 'over';
+          var cls = 'fleet-card' + (p.path === selectedProject ? ' active-tab' : '') + (p.active ? ' live' : '') + (alert ? ' alert' : '');
+          html += '<div class="' + cls + '" data-path="' + escapeAttr(p.path) + '">';
+          html += '<div class="fleet-top"><span class="fleet-dot"></span><span class="fleet-name">' + escapeHtml(p.name) + '</span></div>';
+          html += '<div class="fleet-meta"><span class="fleet-status">' + escapeHtml(p.status) + '</span><span>' + (p.phaseCurrent || 0) + '/' + (p.phaseTotal || 0) + ' · $' + (p.cost || 0).toFixed(2) + '</span></div>';
+          var flags = '';
+          if (p.activeAgent) flags += '<span class="fleet-flag agent">▸ ' + escapeHtml(p.activeAgent) + '</span>';
+          if (p.stuck) flags += '<span class="fleet-flag stuck">STUCK</span>';
+          if (p.budgetStatus === 'over') flags += '<span class="fleet-flag budget">BUDGET</span>';
+          else if (p.budgetStatus === 'warn') flags += '<span class="fleet-flag budget">$' + (p.budgetPct || 0) + '%</span>';
+          if (flags) html += '<div class="fleet-flags">' + flags + '</div>';
+          html += '</div>';
+        }
+        fleet.innerHTML = html;
+      }
+      document.getElementById('fleet').addEventListener('click', function(e) {
+        var card = e.target.closest('.fleet-card');
+        if (!card) return;
+        selectedProject = card.getAttribute('data-path');
+        if (multiData) renderMulti(multiData);
+      });
+
+      // ── Desktop alerts ────────────────────────────────────────
+      var alertsOn = false;
+      var prevSignals = {}; // path -> {status, stuck, budget}
+      var bell = document.getElementById('bellBtn');
+      bell.addEventListener('click', function() {
+        if (!('Notification' in window)) { bell.textContent = '🔕 N/A'; return; }
+        Notification.requestPermission().then(function(perm) {
+          alertsOn = perm === 'granted';
+          bell.classList.toggle('on', alertsOn);
+          bell.textContent = alertsOn ? '🔔 Alerts on' : '🔔 Alerts';
+        });
+      });
+      function notify(title, body) {
+        if (!alertsOn || !('Notification' in window)) return;
+        try { new Notification(title, { body: body }); } catch (e) {}
+      }
+      function checkAlerts(projects) {
+        for (var i = 0; i < projects.length; i++) {
+          var p = projects[i];
+          var prev = prevSignals[p.path];
+          var sig = { status: p.status, stuck: !!p.stuck, budget: p.budgetStatus };
+          if (prev) {
+            if (sig.status !== prev.status && (sig.status === 'complete' || sig.status === 'verified'))
+              notify(p.name + ': phase ' + sig.status, 'Phase ' + p.phaseCurrent + '/' + p.phaseTotal);
+            if (sig.stuck && !prev.stuck) notify(p.name + ': stuck', 'An agent may be stuck — check in.');
+            if (sig.budget === 'over' && prev.budget !== 'over') notify(p.name + ': budget exceeded', 'Spend $' + (p.cost || 0).toFixed(2));
+          }
+          prevSignals[p.path] = sig;
+        }
       }
 
       document.getElementById('tabBar').addEventListener('click', function(e) {
@@ -1093,7 +1264,11 @@
           html += '<div class="wave-plans">';
           for (var j = 0; j < wv.plans.length; j++) {
             var p = wv.plans[j];
-            html += '<span class="wave-plan ' + p.status + '"><span class="dot"></span>plan-' + String(p.num) + ' · ' + escapeHtml(p.status) + '</span>';
+            html += '<span class="wave-plan ' + p.status + '"><span class="dot"></span>plan-' + String(p.num) + ' · ' + escapeHtml(p.status) +
+              '<span class="plan-acts">' +
+              '<button class="plan-act" data-plan="' + p.num + '" data-act="spot-check" title="Spot-check">✓</button>' +
+              '<button class="plan-act" data-plan="' + p.num + '" data-act="plan-exec" title="Re-run">↻</button>' +
+              '</span></span>';
           }
           html += '</div></div>';
         }
@@ -1291,6 +1466,103 @@
           else { alert('Save failed: ' + (res.error || 'unknown')); }
         });
       });
+
+      // ── Active agent indicator (header pill) ──────────────────
+      function renderActiveAgent(a) {
+        var pill = document.getElementById('agentPill');
+        if (a && a.agent) {
+          pill.style.display = '';
+          pill.innerHTML = '<span class="ad"></span>' + escapeHtml(a.agent) + (a.operation ? ' · ' + escapeHtml(String(a.operation)) : '');
+        } else { pill.style.display = 'none'; }
+      }
+
+      // ── Live log ──────────────────────────────────────────────
+      function renderLog(events) {
+        var el = document.getElementById('logList');
+        if (!events || !events.length) { el.innerHTML = '<li class="empty-note">No events yet</li>'; return; }
+        var html = '';
+        for (var i = events.length - 1; i >= 0 && i > events.length - 41; i--) {
+          var e = events[i];
+          var t = e.timestamp ? new Date(e.timestamp).toLocaleTimeString() : '';
+          var detail = (e.plan ? 'plan-' + e.plan + ' ' : '') + (e.agent || '') + (e.task_name ? ' · ' + e.task_name : '') + (e.status ? ' [' + e.status + ']' : '');
+          html += '<li><span class="lt">' + t + '</span><span class="ltype">' + escapeHtml(e.type || '?') + '</span><span class="ld">' + escapeHtml(detail) + '</span></li>';
+        }
+        el.innerHTML = html;
+      }
+
+      // ── Cost analytics: cumulative spend curve + budget line ───
+      function renderCostChart(ca) {
+        var proj = document.getElementById('costProjection');
+        var svg = document.getElementById('costChart');
+        var byp = document.getElementById('costByPhase');
+        if (!ca) { return; }
+        proj.textContent = '$' + (ca.spent || 0).toFixed(2) + (ca.ceiling ? ' / $' + ca.ceiling + ' budget' : '');
+        var s = ca.series || [];
+        var W = 600, H = 120, pad = 8;
+        if (s.length < 2) {
+          svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+          svg.innerHTML = '<text x="10" y="62" fill="#4C566B" font-size="11" font-family="monospace">Not enough cost data yet</text>';
+        } else {
+          var maxY = Math.max(ca.ceiling || 0, s[s.length - 1].c, 0.0001);
+          var pts = s.map(function(p, i) {
+            var x = pad + (i / (s.length - 1)) * (W - 2 * pad);
+            var y = H - pad - (p.c / maxY) * (H - 2 * pad);
+            return x.toFixed(1) + ',' + y.toFixed(1);
+          });
+          var area = '<polygon fill="rgba(56,214,200,0.12)" points="' + pad + ',' + (H - pad) + ' ' + pts.join(' ') + ' ' + (W - pad) + ',' + (H - pad) + '"/>';
+          var ceil = '';
+          if (ca.ceiling) {
+            var cy = (H - pad - (ca.ceiling / maxY) * (H - 2 * pad)).toFixed(1);
+            ceil = '<line x1="' + pad + '" y1="' + cy + '" x2="' + (W - pad) + '" y2="' + cy + '" stroke="#E7B43C" stroke-width="1" stroke-dasharray="4 4"/>';
+          }
+          var line = '<polyline fill="none" stroke="#38D6C8" stroke-width="2" points="' + pts.join(' ') + '"/>';
+          svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+          svg.innerHTML = area + ceil + line;
+        }
+        var bp = (ca.byPhase || []);
+        byp.innerHTML = bp.length ? bp.map(function(b) { return '<span class="bp">P' + b.phase + ' <b>$' + (b.cost || 0).toFixed(2) + '</b></span>'; }).join('') : '';
+      }
+
+      // ── Per-plan actions (Waves panel) ────────────────────────
+      function planAction(action, planNum) {
+        var phase = lastState && lastState.phases ? lastState.phases.current : 1;
+        if (action === 'plan-exec' && !confirm('Re-run plan ' + planNum + ' (phase ' + phase + ')? This generates executor instructions.')) return;
+        uiPost('/api/action', { action: action, plan: planNum, phase: phase }).then(function(res) {
+          var out = document.getElementById('actionOutput');
+          out.style.display = 'block';
+          out.textContent = (res.ok ? '✓' : '✗') + ' ' + (res.argv ? res.argv.join(' ') : action) + '\n\n' + (res.error || (res.stdout || '').slice(0, 4000));
+        });
+      }
+      document.getElementById('waveList').addEventListener('click', function(e) {
+        var b = e.target.closest('.plan-act');
+        if (!b) return;
+        e.stopPropagation();
+        planAction(b.getAttribute('data-act'), parseInt(b.getAttribute('data-plan'), 10));
+      });
+
+      // ── Diff viewer ───────────────────────────────────────────
+      function colorizeDiff(patch) {
+        return patch.split('\n').map(function(l) {
+          var cls = '';
+          if (/^\+\+\+|^---/.test(l)) cls = 'meta';
+          else if (l[0] === '+') cls = 'add';
+          else if (l[0] === '-') cls = 'del';
+          else if (/^@@/.test(l)) cls = 'hunk';
+          else if (/^diff |^index /.test(l)) cls = 'meta';
+          return cls ? '<span class="' + cls + '">' + escapeHtml(l) + '</span>' : escapeHtml(l);
+        }).join('\n');
+      }
+      function loadDiff() {
+        var stat = document.getElementById('diffStat'), patch = document.getElementById('diffPatch');
+        stat.textContent = 'Loading…';
+        uiGet('/api/diff' + projectQuery()).then(function(res) {
+          if (!res.ok) { stat.textContent = 'Error: ' + (res.error || 'failed'); return; }
+          stat.textContent = res.stat || '(no changes)';
+          if (res.patch && res.patch.trim()) { patch.style.display = ''; patch.innerHTML = colorizeDiff(res.patch); }
+          else { patch.style.display = 'none'; }
+        }).catch(function(e) { stat.textContent = 'Request failed: ' + e; });
+      }
+      document.getElementById('diffRefresh').addEventListener('click', loadDiff);
 
       connect();
     })();

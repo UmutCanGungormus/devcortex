@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { readState, findPhaseDir } = require('./state.cjs');
-const { readMetrics, checkBudget, getAgentBreakdown } = require('./cost.cjs');
+const { readMetrics, checkBudget, getAgentBreakdown, getPhaseBreakdown, projectCost } = require('./cost.cjs');
 const { readBridge } = require('./bridge.cjs');
 const { readLock, isLockStale } = require('./lock.cjs');
 const { tailLog } = require('./logger.cjs');
@@ -91,7 +91,55 @@ function collectState(devcortexDir, opts = {}) {
     tasks: safeRead(() => collectTasks(state), { current: null, active: [] }),
     ledger: opts.skipLedger ? [] : safeRead(() => collectLedger(devcortexDir), []),
     costBreakdown: safeRead(() => getAgentBreakdown(metrics) || [], []),
+    costAnalytics: safeRead(() => buildCostAnalytics(metrics, state), { series: [], byPhase: [], projection: null }),
+    activeAgent: safeRead(() => deriveActiveAgent(state, lock, events), null),
     health: { stateValid: !!state.$schema }
+  };
+}
+
+/**
+ * Which subagent is running right now? Prefer the live lock (it names the
+ * operation/agent of the in-flight step); fall back to the most recent spawn
+ * event in the phase log.
+ * @returns {{ agent: string, operation: string|null, since: string|null }|null}
+ */
+function deriveActiveAgent(state, lock, events) {
+  if (lock && !isLockStale(lock).stale) {
+    return { agent: lock.agent || lock.operation || 'agent', operation: lock.operation || null, since: lock.acquired_at || lock.acquiredAt || null };
+  }
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e && (e.type === 'spawn' || e.type === 'spawn-task')) {
+      return { agent: e.agent || 'agent', operation: e.task_name || e.plan || null, since: e.timestamp || null };
+    }
+  }
+  return null;
+}
+
+/**
+ * Cost analytics from the metrics ledger: a cumulative spend series (downsampled),
+ * per-phase breakdown, and a projection to completion.
+ * @returns {{ series: Array<{t:string,c:number}>, byPhase: Array, projection: object|null, spent:number, ceiling:number|null }}
+ */
+function buildCostAnalytics(metrics, state) {
+  const entries = Array.isArray(metrics.ledger) ? metrics.ledger : [];
+  let cum = 0;
+  let series = entries.map(e => { cum = Math.round((cum + (e.cost_usd || 0)) * 10000) / 10000; return { t: e.timestamp, c: cum }; });
+  // Downsample to ~120 points to keep the payload small.
+  if (series.length > 120) {
+    const step = Math.ceil(series.length / 120);
+    series = series.filter((_, i) => i % step === 0 || i === series.length - 1);
+  }
+  const totalPhases = state.phase?.total || state.phase?.phases?.length || 0;
+  const currentPhase = state.phase?.current || 1;
+  let projection = null;
+  try { projection = projectCost(metrics, totalPhases, currentPhase); } catch { /* */ }
+  return {
+    series,
+    byPhase: getPhaseBreakdown(metrics) || [],
+    projection,
+    spent: metrics.totals?.estimated_cost_usd || 0,
+    ceiling: state.budget?.ceiling_usd || null
   };
 }
 
@@ -332,6 +380,11 @@ function collectAllProjects(opts = {}) {
       phaseCurrent: it.snap.phases?.current || 0,
       phaseTotal: it.snap.phases?.total || 0,
       cost: it.snap.cost?.spent || 0,
+      budgetPct: it.snap.cost?.pctUsed || 0,
+      budgetStatus: it.snap.cost?.status || 'ok',
+      stuck: !!(it.snap.stuck && it.snap.stuck.detected),
+      activeAgent: it.snap.activeAgent ? it.snap.activeAgent.agent : null,
+      milestone: it.snap.milestone?.current || null,
       active: it.active
     };
   });

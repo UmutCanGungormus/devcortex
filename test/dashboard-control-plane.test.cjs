@@ -46,6 +46,19 @@ test('resolveAction requires positive-integer phase and ignores injection attemp
   assert.deepEqual(resolveAction({ action: 'review', phase: 2 }), { argv: ['review', '--phase', '2'] });
 });
 
+test('resolveAction per-plan actions require integer plan + phase', () => {
+  assert.ok(resolveAction({ action: 'spot-check', phase: 2 }).error, 'missing plan rejected');
+  assert.ok(resolveAction({ action: 'plan-exec', plan: 0, phase: 2 }).error, 'zero plan rejected');
+  assert.deepEqual(
+    resolveAction({ action: 'spot-check', plan: 1, phase: 2 }),
+    { argv: ['execute', '--spot-check', '1', '--phase', '2'] }
+  );
+  assert.deepEqual(
+    resolveAction({ action: 'plan-exec', plan: 3, phase: 2 }),
+    { argv: ['execute', '--plan', '3', '--phase', '2'] }
+  );
+});
+
 test('resolveAction wave-join requires integer phase AND wave', () => {
   assert.ok(resolveAction({ action: 'wave-join', phase: 2 }).error, 'missing wave rejected');
   assert.deepEqual(
