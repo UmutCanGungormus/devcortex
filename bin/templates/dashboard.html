@@ -496,7 +496,8 @@
     /* Control plane */
     .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .act {
-      background: var(--surface-2); color: var(--text-dim); border: 1px solid var(--line);
+      position: relative;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
       border-radius: 8px; padding: 0.5rem 0.85rem; cursor: pointer;
       font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.03em;
       transition: color 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
@@ -510,10 +511,42 @@
     .act:disabled { opacity: 0.45; cursor: wait; }
     .act-warn { border-color: rgba(231,180,60,0.4); color: #E7B43C; }
     .act-warn:hover { color: var(--ink); background: var(--warn); border-color: var(--warn); box-shadow: none; }
+
+    /* Hover tooltip explaining each action (data-tip), CSS-only, no external deps.
+       Rendered BELOW the button: the Control Plane sits at the top of the .grid
+       scroll container (overflow-y:auto), so a tooltip above the top button row
+       would be clipped. There is ample room beneath. */
+    .act[data-tip]::after {
+      content: attr(data-tip);
+      position: absolute; top: calc(100% + 9px); left: 50%;
+      transform: translateX(-50%) translateY(-4px);
+      background: var(--surface); color: var(--text); border: 1px solid var(--line);
+      border-radius: 8px; padding: 0.45rem 0.65rem;
+      font-family: var(--sans); font-size: 0.72rem; letter-spacing: 0; line-height: 1.4;
+      white-space: normal; width: max-content; max-width: 240px; text-align: left;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      opacity: 0; pointer-events: none; z-index: 60;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    .act[data-tip]::before {
+      content: ''; position: absolute; top: calc(100% + 4px); left: 50%;
+      transform: translateX(-50%);
+      border: 5px solid transparent; border-bottom-color: var(--line);
+      opacity: 0; pointer-events: none; z-index: 60; transition: opacity 0.14s ease;
+    }
+    .act[data-tip]:hover::after, .act[data-tip]:focus-visible::after {
+      opacity: 1; transform: translateX(-50%) translateY(0);
+    }
+    .act[data-tip]:hover::before, .act[data-tip]:focus-visible::before { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) {
+      .act[data-tip]::after { transition: opacity 0.14s ease; transform: translateX(-50%); }
+      .act[data-tip]:hover::after, .act[data-tip]:focus-visible::after { transform: translateX(-50%); }
+    }
+
     .action-output {
       margin-top: 0.85rem; background: var(--surface-2); border: 1px solid var(--line);
-      border-radius: 10px; padding: 0.75rem 0.85rem; font-size: 0.74rem; max-height: 240px;
-      overflow: auto; white-space: pre-wrap; color: var(--text-dim); font-family: var(--mono); line-height: 1.55;
+      border-radius: 10px; padding: 0.75rem 0.85rem; font-size: 0.78rem; max-height: 240px;
+      overflow: auto; white-space: pre-wrap; color: var(--text); font-family: var(--mono); line-height: 1.6;
     }
 
     /* Composer */
@@ -987,18 +1020,18 @@
     <div class="card card-wide">
       <h2>Control Plane</h2>
       <div class="actions" id="actions">
-        <button class="act" data-action="progress">Progress</button>
-        <button class="act" data-action="health">Health</button>
-        <button class="act" data-action="detect">Detect</button>
-        <button class="act" data-action="ledger">Ledger</button>
-        <button class="act" data-action="review" data-need="phase">Review phase</button>
-        <button class="act" data-action="verify" data-need="phase">Verify phase</button>
-        <button class="act" data-action="complete" data-need="phase">Complete phase</button>
-        <button class="act" data-action="wave-join" data-need="wave">Wave-join</button>
-        <button class="act" data-action="enrich">Enrich (agents)</button>
-        <button class="act" data-action="enrich-refresh">Enrich · refresh</button>
-        <button class="act act-warn" data-action="auto-stop">Stop auto</button>
-        <button class="act act-warn" data-action="recover-dismiss">Dismiss lock</button>
+        <button class="act" data-action="progress" data-tip="Show current project status and the next recommended action">Progress</button>
+        <button class="act" data-action="health" data-tip="Run health diagnostics and auto-repair safe issues">Health</button>
+        <button class="act" data-action="detect" data-tip="Re-scan project stack, framework, and infrastructure">Detect</button>
+        <button class="act" data-action="ledger" data-tip="Open the cross-session activity ledger — what each agent did">Ledger</button>
+        <button class="act" data-action="review" data-need="phase" data-tip="Run code review on a phase's work before verification">Review phase</button>
+        <button class="act" data-action="verify" data-need="phase" data-tip="Verify a phase's completed work against its must-haves">Verify phase</button>
+        <button class="act" data-action="complete" data-need="phase" data-tip="Complete a phase and archive its milestone">Complete phase</button>
+        <button class="act" data-action="wave-join" data-need="wave" data-tip="Join parallel wave tasks back together after they finish">Wave-join</button>
+        <button class="act" data-action="enrich" data-tip="Enrich the project with specialist agents and Context7 docs">Enrich (agents)</button>
+        <button class="act" data-action="enrich-refresh" data-tip="Refresh existing specialist agents and their documentation">Enrich · refresh</button>
+        <button class="act act-warn" data-action="auto-stop" data-tip="Stop the autonomous phase-execution loop">Stop auto</button>
+        <button class="act act-warn" data-action="recover-dismiss" data-tip="Dismiss a stale session lock left behind by a crash">Dismiss lock</button>
       </div>
       <pre class="action-output" id="actionOutput" style="display:none"></pre>
     </div>
@@ -1591,6 +1624,13 @@
 
       // ── Control-plane action buttons ──────────────────────────
       var actionOutput = document.getElementById('actionOutput');
+      // Pretty-print JSON CLI output so the well is readable; pass through plain text unchanged.
+      function prettyOutput(out) {
+        if (!out) return out;
+        var t = out.trim();
+        if (t.charAt(0) !== '{' && t.charAt(0) !== '[') return out;
+        try { return JSON.stringify(JSON.parse(t), null, 2); } catch (e) { return out; }
+      }
       function runAction(action, need, btn) {
         var payload = { action: action };
         if (selectedProject) payload.project = selectedProject; // global mode target
@@ -1618,7 +1658,8 @@
           .then(function(r) { return r.json(); })
           .then(function(res) {
             var head = (res.ok ? '✓' : '✗') + ' devcortex ' + (res.argv ? res.argv.join(' ') : action) + '  (exit ' + (res.code != null ? res.code : '?') + ')\n\n';
-            actionOutput.textContent = head + (res.error ? 'ERROR: ' + res.error : (res.stdout || '') + (res.stderr ? '\n[stderr]\n' + res.stderr : ''));
+            var body = res.error ? 'ERROR: ' + res.error : (prettyOutput(res.stdout) || '') + (res.stderr ? '\n[stderr]\n' + res.stderr : '');
+            actionOutput.textContent = head + body;
           })
           .catch(function(e) { actionOutput.textContent = 'Request failed: ' + e; })
           .finally(function() { if (btn) { btn.disabled = false; } });
