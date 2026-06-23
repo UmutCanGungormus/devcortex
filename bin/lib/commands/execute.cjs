@@ -115,6 +115,9 @@ function spotCheckPlan(phaseDir, planNum, summaryPath, expectedTaskCount) {
   const isNonEmpty = content.trim().length > 0;
   checks.push({ check: 'summary-non-empty', file: summaryPath, passed: isNonEmpty });
 
+  const projectRoot = path.dirname(path.dirname(path.dirname(phaseDir)));
+  const keyFiles = []; // existing key files, for the git ground-truth pass
+
   // Parse "Key Files" section and verify each file exists
   const keyFilesMatch = content.match(/## Key Files[\s\S]*?(?=\n## |\n---|$)/);
   if (keyFilesMatch) {
@@ -124,7 +127,6 @@ function spotCheckPlan(phaseDir, planNum, summaryPath, expectedTaskCount) {
       const filePath = fileMatch[1];
       // Only check paths that look like real file paths (not headers or descriptions)
       if (filePath.includes('/') || filePath.includes('.')) {
-        const projectRoot = path.dirname(path.dirname(path.dirname(phaseDir)));
         const fullPath = path.isAbsolute(filePath) ? filePath : path.resolve(projectRoot, filePath);
         // Guard against path traversal: resolved path must be within project root
         if (!fullPath.startsWith(projectRoot + path.sep) && fullPath !== projectRoot) {
@@ -133,6 +135,7 @@ function spotCheckPlan(phaseDir, planNum, summaryPath, expectedTaskCount) {
         }
         const exists = fs.existsSync(fullPath);
         checks.push({ check: 'key-file-exists', file: filePath, passed: exists });
+        if (exists) keyFiles.push(filePath);
       }
     }
   }
@@ -163,17 +166,49 @@ function spotCheckPlan(phaseDir, planNum, summaryPath, expectedTaskCount) {
       for (const f of files) {
         const filePath = f.replace(/^- /, '').trim();
         if (filePath && (filePath.includes('/') || filePath.includes('.'))) {
-          const projectRoot = path.dirname(path.dirname(path.dirname(phaseDir)));
           const fullPath = path.resolve(projectRoot, filePath);
           if (!fullPath.startsWith(projectRoot + path.sep) && fullPath !== projectRoot) continue;
-          checks.push({ check: 'key-file-exists', file: filePath, passed: fs.existsSync(fullPath) });
+          const exists = fs.existsSync(fullPath);
+          checks.push({ check: 'key-file-exists', file: filePath, passed: exists });
+          if (exists) keyFiles.push(filePath);
         }
       }
     }
   }
 
+  // GROUND TRUTH: existing key files must also be COMMITTED, not just present on
+  // disk. An uncommitted file means the agent's "done" claim isn't backed by git.
+  for (const gt of checkFilesCommitted(projectRoot, keyFiles)) {
+    checks.push({ check: 'key-file-committed', file: gt.file, passed: gt.committed });
+  }
+
   const passed = checks.every(c => c.passed);
   return { passed, checks };
+}
+
+/**
+ * Ground-truth check: for each file, does git have at least one commit touching
+ * it? Catches the failure mode where an agent creates a file (so it "exists")
+ * but never commits it — i.e. claims work it did not actually land.
+ * @param {string} projectRoot
+ * @param {string[]} files - repo-relative paths
+ * @returns {Array<{file:string, committed:boolean}>}
+ */
+function checkFilesCommitted(projectRoot, files) {
+  if (!files.length) return [];
+  let isRepo = false;
+  try {
+    isRepo = require('node:child_process').execFileSync('git', ['-C', projectRoot, 'rev-parse', '--is-inside-work-tree'],
+      { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim() === 'true';
+  } catch { /* not a repo */ }
+  if (!isRepo) return []; // non-git project: skip (can't ground-truth)
+  return files.map(file => {
+    try {
+      const out = require('node:child_process').execFileSync('git', ['-C', projectRoot, 'log', '--oneline', '-1', '--', file],
+        { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+      return { file, committed: out.trim().length > 0 };
+    } catch { return { file, committed: false }; }
+  });
 }
 
 /**
@@ -264,6 +299,14 @@ function handleVerifyTask(phaseDir, planNum, taskNum, devcortexDir, phaseNumber)
     checks.push({ check: 'commit-exists', commit: latestCommit, passed: !!latestCommit });
   } catch {
     checks.push({ check: 'commit-exists', passed: false });
+  }
+
+  // GROUND TRUTH: the task's own files must be committed (not just exist on disk
+  // and not just "some commit happened"). Catches claimed-but-uncommitted work.
+  if (task.files && task.files.length > 0) {
+    for (const gt of checkFilesCommitted(projectRoot, task.files)) {
+      checks.push({ check: 'file-committed', file: gt.file, passed: gt.committed });
+    }
   }
 
   const allPassed = checks.length === 0 || checks.every(c => c.passed);
@@ -1264,4 +1307,4 @@ function handleWaveJoin(phaseDir, waveNum, devcortexDir, phaseNumber, state) {
   return { action: 'wave-join-failed', wave: waveNum, passed: passed.length, failed: failed.length, failures: failed, status, nextAction };
 }
 
-module.exports = { run, spotCheckPlan, countPlanTasks, countCompletedTasks, buildDebuggerSpawnInstructions, buildFailureInstructions, buildCheckpointInstructions, handleVerifyTask, buildTaskChecklist, buildPerTaskPrompt, buildPlanExecutorPrompt, handleParallelWave, handleWaveJoin };
+module.exports = { run, spotCheckPlan, countPlanTasks, countCompletedTasks, buildDebuggerSpawnInstructions, buildFailureInstructions, buildCheckpointInstructions, handleVerifyTask, buildTaskChecklist, buildPerTaskPrompt, buildPlanExecutorPrompt, handleParallelWave, handleWaveJoin, checkFilesCommitted };
