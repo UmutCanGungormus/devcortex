@@ -322,6 +322,16 @@ const COMMANDS = [
     handler: './lib/commands/recover.cjs',
     args: '  --fix          Auto-resume from last checkpoint\n  --rollback     Revert to pre-crash state\n  --dismiss      Clear stale lock, move on'
   },
+  {
+    name: 'session',
+    description: 'Manage the live-session markers (close a project to idle)',
+    usage: 'devcortex session --close',
+    group: 'Session',
+    implemented: true,
+    needsState: true,
+    handler: './lib/commands/session.cjs',
+    args: '  --close        Clear lock + stop auto + drop pending checkpoint + demote a running phase to planned'
+  },
   // Tools
   {
     name: 'storm',
@@ -371,6 +381,17 @@ const COMMANDS = [
     needsState: false,
     handler: './lib/commands/ledger.cjs',
     args: '  (no flags)            Overview: backend, location, table counts, project + active-task summary\n  --recent [N]          Last N activity rows (default 20) for the current project\n  --task <N>            Resume digest + step timeline for task N\n  --artifacts           Artifact pointers (research/plan/summary/...) for the current project\n  --projects            All projects in the ledger with event counts\n  --all                 Do not scope to the current project (use with --recent/--artifacts)\n  --project <path>      Scope to a specific project path instead of the cwd\n  --sql "SELECT ..."    Run a read-only SELECT (sqlite backend only)\n  --json                Machine-readable output'
+  },
+
+  {
+    name: 'integrations',
+    description: 'Sync/inspect external task sources (Jira, Figma) surfaced on the dashboard',
+    usage: 'devcortex integrations [show|sync|clear] [--source jira|figma] [--file f.json] [--query ...] [--mode ...] [--json]',
+    group: 'Tools',
+    implemented: true,
+    needsState: true,
+    handler: './lib/commands/integrations.cjs',
+    args: '  show                  Print cached snapshots for all sources (default)\n  sync --source <s>     Write a normalized snapshot from stdin or --file (items JSON the skill pulled via MCP)\n  clear --source <s>    Delete a source snapshot\n  --source jira|figma   Which integration to target\n  --file <path>         Read items JSON from a file instead of stdin\n  --query <text>        Record the query (e.g. JQL) that produced the items\n  --mode <mode>         Record the active mode (off|show|suggest|auto)\n  --json                Machine-readable output'
   },
 
   // Config
