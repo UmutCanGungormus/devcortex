@@ -58,6 +58,13 @@ function clear(devcortexDir) {
   }
 }
 
+/** The one shared, deterministic headless cue: a real TTY on both stdin and
+ *  stdout. Background/parallel Tasks have no TTY → interactive:false. No env
+ *  sniffing, no per-skill heuristic. */
+function detect() {
+  return { interactive: !!(process.stdin && process.stdin.isTTY) && !!(process.stdout && process.stdout.isTTY) };
+}
+
 /** Block the current thread without a busy-loop (Atomics, like task-registry). */
 function sleepSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -96,4 +103,4 @@ function ask(devcortexDir, req, opts = {}) {
   return null;
 }
 
-module.exports = { reqPath, ansPath, readRequest, readFresh, readAnswer, writeRequest, writeAnswer, clear, ask, isStale, REQ, ANS, STALE_MS };
+module.exports = { reqPath, ansPath, readRequest, readFresh, readAnswer, writeRequest, writeAnswer, clear, ask, isStale, detect, REQ, ANS, STALE_MS };

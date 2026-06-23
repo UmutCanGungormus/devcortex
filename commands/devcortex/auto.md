@@ -28,7 +28,7 @@ PIPELINE ENFORCEMENT (NON-NEGOTIABLE):
 2. READ the full output — it contains step-by-step instructions specific to this project's stack
 3. FOLLOW the nextAction field — copy the exact command, do not modify it
 4. If output shows an ERROR: follow the recovery path in the output, do NOT debug manually
-5. If output shows a CHECKPOINT: use AskUserQuestion, do NOT pick options yourself
+5. If output shows a CHECKPOINT: run `devcortex checkpoint --detect`. If `interactive:false` OR you are a background/parallel Task, route the question via `devcortex checkpoint --ask '{"question":"...","options":["..."]}'` and use its answer; on `checkpoint-timeout` STOP and surface the timeout — do NOT pick an answer yourself. If `interactive:true`, use native AskUserQuestion. Either way, do NOT pick options yourself.
 
 CONSEQUENCE OF SKIPPING: Pipeline tracks state, creates audit trails, spawns specialized agents,
 and injects framework-specific expertise. Skipping it means: no state tracking, no audit trail,

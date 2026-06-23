@@ -11,6 +11,7 @@ const { output, error } = require('../core.cjs');
  *                      JSON: {"question":"...","options":["a","b"],"context":"..."}
  *                      Accepts @file.json to read the JSON from a file.
  *   --timeout <secs>   Max wait for --ask (default 1800).
+ *   --detect           Print {interactive:<bool>} — the shared headless cue.
  *   --status           Print the pending checkpoint, if any.
  *   --clear            Remove any pending checkpoint + answer.
  * @param {string[]} args
@@ -19,6 +20,11 @@ const { output, error } = require('../core.cjs');
 async function run(args = [], opts = {}) {
   const devcortexDir = opts.devcortexDir || path.join(process.cwd(), '.devcortex');
 
+  if (args.includes('--detect')) {
+    const d = cp.detect();
+    output({ action: 'checkpoint-detect', ...d }, `[devcortex] interactive: ${d.interactive}`);
+    return { action: 'checkpoint-detect', ...d };
+  }
   if (args.includes('--status')) {
     const r = cp.readRequest(devcortexDir);
     output({ action: 'checkpoint-status', pending: r }, r ? `[devcortex] pending checkpoint: ${r.question}` : '[devcortex] no pending checkpoint');
@@ -47,7 +53,7 @@ async function run(args = [], opts = {}) {
     return { action: 'checkpoint-answered', answer: ans.answer };
   }
 
-  error('Usage: devcortex checkpoint --ask <json> | --status | --clear');
+  error('Usage: devcortex checkpoint --ask <json> | --detect | --status | --clear');
   return { action: 'error', error: 'usage' };
 }
 

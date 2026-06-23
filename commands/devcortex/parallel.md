@@ -42,7 +42,13 @@ each other should run sequentially instead (plain `/devcortex:new-task`).
 
 <process>
 1. Parse the task descriptions from the arguments (one per quoted string). If none given, ask the
-   user with AskUserQuestion which independent tasks to run in parallel.
+   user which independent tasks to run in parallel: run `devcortex checkpoint --detect` first. If
+   `interactive:false` OR you are a background/parallel Task, route the question via
+   `devcortex checkpoint --ask '{"question":"...","options":["..."]}'` and use its answer; on
+   `checkpoint-timeout` STOP and surface the timeout — do NOT pick an answer yourself. If
+   `interactive:true`, use native AskUserQuestion. NOTE: the per-task background Tasks spawned in
+   step 4 are headless by construction (no TTY) — their pipelines MUST use `devcortex checkpoint
+   --ask` for any blocking question, never native AskUserQuestion.
 2. Confirm git: run `git rev-parse --is-inside-work-tree`. Abort with a clear message if false.
 3. CREATE each task and capture its number + worktree:
    `npx devcortex new-task "<desc>" --parallel`  → note `task.num`, `worktree.path`, `branch`.

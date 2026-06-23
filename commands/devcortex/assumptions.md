@@ -30,7 +30,7 @@ PIPELINE ENFORCEMENT (NON-NEGOTIABLE):
 1. Run `npx devcortex assumptions $ARGUMENTS` FIRST
 2. READ the full output — it contains the assumptions prompt
 3. List every assumption with risk analysis and validation method
-4. Present assumptions to the user for review before proceeding to plan
+4. Present assumptions to the user for review before proceeding to plan. To gather review/decisions, first run `devcortex checkpoint --detect`. If `interactive:false` OR you are a background/parallel Task, route each blocking question via `devcortex checkpoint --ask '{"question":"...","options":["..."]}'` and use its answer; on `checkpoint-timeout` STOP and surface the timeout — do NOT pick an answer yourself. If `interactive:true`, use native AskUserQuestion.
 </critical-rules>
 
 <process>
