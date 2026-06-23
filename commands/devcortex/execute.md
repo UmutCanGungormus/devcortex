@@ -1,7 +1,7 @@
 ---
 name: devcortex:execute
 description: Execute plans in a phase with per-task orchestration and verification
-argument-hint: "[--phase N] [--plan N] [--spot-check N] [--verify-task N] [--monolithic]"
+argument-hint: "[--phase N] [--plan N] [--spot-check N] [--verify-task N] [--wave-join W] [--monolithic] [--no-wave-isolation]"
 allowed-tools:
   - Read
   - Write
@@ -10,6 +10,7 @@ allowed-tools:
   - Grep
   - Bash
   - Task
+  - Agent
   - AskUserQuestion
 ---
 <objective>
@@ -69,13 +70,25 @@ npx devcortex execute $ARGUMENTS
    - If failed: re-spawn executor for the same task
    - Repeat until CLI reports `plan-complete` or `all-executed`
 
-3. **Monolithic mode (--monolithic):** Old behavior — one agent does all tasks.
+3. **Parallel wave mode (automatic):** When the CLI returns `action: "execute-parallel-wave"`,
+   the current wave has multiple INDEPENDENT plans. The output contains a
+   `## PARALLEL WAVE ORCHESTRATION CONTRACT` and one full prompt per plan under a `### Plan NN` heading.
+   - Spawn ALL the `devcortex-executor` subagents in a SINGLE message (one Agent call per plan,
+     same turn) so they run concurrently. Each plan may carry its own git worktree path — that
+     executor must do its edits/commits inside that worktree.
+   - WAIT for every executor to finish.
+   - Then run the JOIN exactly as printed: `npx devcortex execute --wave-join W --phase P`.
+     The join merges each worktree, spot-checks each plan, writes `wave-status-W.json`, and either
+     advances to the next wave or re-queues only the failed plans.
+   - NEVER run the join before all executors complete.
+
+4. **Monolithic mode (--monolithic):** Old behavior — one agent does all tasks.
    - Spawn the `devcortex-executor` subagent with the full plan prompt
    - After completion, run spot-check
 
-4. Repeat until the CLI reports all plans are executed.
+5. Repeat until the CLI reports all plans are executed.
 
-5. **Next step:** Run `/devcortex:review --phase N` to spawn the code reviewer.
+6. **Next step:** Run `/devcortex:review --phase N` to spawn the code reviewer.
 
-6. After review passes, run `/devcortex:verify --phase N`. After verification, run `/devcortex:complete --phase N`.
+7. After review passes, run `/devcortex:verify --phase N`. After verification, run `/devcortex:complete --phase N`.
 </process>

@@ -11,11 +11,12 @@ const { recordInvocation, estimateTokens, canSpend, estimateCost } = require('..
 const { acquireLock, releaseLock } = require('../lock.cjs');
 const { generateExpertise, getDetectedFramework } = require('../stack-expert.cjs');
 const { padPhaseNumber } = require('../phase-utils.cjs');
-const { createWorktree, cleanupWorktree, mergeWorktree } = require('../worktree.cjs');
+const { createWorktree, cleanupWorktree, mergeWorktree, isGitRepo, addWorktree } = require('../worktree.cjs');
 const { buildTestFeedbackSection } = require('../test-feedback.cjs');
 const { buildSpecialistContext } = require('../agent-router.cjs');
 const { compileErrorPatterns, buildPhaseTypeContext } = require('../error-patterns.cjs');
-const { getNextWave, buildWaveInstructions } = require('../wave-planner.cjs');
+const { getNextWave, buildWaveInstructions, buildParallelWaveContract, readWaveStatus, writeWaveStatus } = require('../wave-planner.cjs');
+const { getPhasePlans } = require('../phase-manifest.cjs');
 const { readTaskState, writeTaskState, initTaskState, markTaskVerified, markTaskFailed, getNextPendingTask, allTasksVerified, generateSummaryContent, extractTasksDetailed } = require('../task-state.cjs');
 
 /**
@@ -23,48 +24,11 @@ const { readTaskState, writeTaskState, initTaskState, markTaskVerified, markTask
  * @param {string} phaseDir
  * @returns {Array<{num: number, path: string, hasSummary: boolean}>}
  */
-/**
- * Find the SUMMARY file for a given plan number.
- * Tolerant: accepts both zero-padded (SUMMARY-01.md) and unpadded (SUMMARY-1.md).
- * Executor agents sometimes omit leading zeros in filenames.
- * @param {string[]} files - List of filenames in the phase directory
- * @param {number} planNum - Plan number
- * @returns {string|null} Matching filename or null
- */
-function findSummaryFile(files, planNum) {
-  const padded = padPhaseNumber(planNum);
-  // Case-insensitive matching — AI agents sometimes write lowercase filenames.
-  // Try padded first (canonical), then unpadded.
-  const paddedLower = `summary-${padded}.md`;
-  const unpaddedLower = `summary-${planNum}.md`;
-  return files.find(f => f === `SUMMARY-${padded}.md`) ||
-         files.find(f => f === `SUMMARY-${planNum}.md`) ||
-         files.find(f => f.toLowerCase() === paddedLower) ||
-         files.find(f => f.toLowerCase() === unpaddedLower) ||
-         null;
-}
-
 function scanPlans(phaseDir) {
   if (!phaseDir || !fs.existsSync(phaseDir)) return [];
-
-  const files = fs.readdirSync(phaseDir);
-  const plans = [];
-
-  for (const f of files) {
-    const match = f.match(/^PLAN-(\d+)\.md$/);
-    if (match) {
-      const num = parseInt(match[1], 10);
-      const hasSummary = !!findSummaryFile(files, num);
-      plans.push({
-        num,
-        path: path.join(phaseDir, f),
-        hasSummary
-      });
-    }
-  }
-
-  plans.sort((a, b) => a.num - b.num);
-  return plans;
+  // Backed by the phase manifest cache — no directory rescan / PLAN-body read
+  // when the phase directory signature is unchanged.
+  return getPhasePlans(phaseDir).map(p => ({ num: p.num, path: p.path, hasSummary: p.hasSummary }));
 }
 
 /**
@@ -558,11 +522,31 @@ async function run(args = [], opts = {}) {
     return handleVerifyTask(phaseDir, planNum, taskNum, devcortexDir, phaseNumber);
   }
 
+  // Handle --wave-join flag: join a parallel wave after its executors finished
+  const waveJoinIdx = args.indexOf('--wave-join');
+  if (waveJoinIdx >= 0) {
+    const waveNum = parseInt(args[waveJoinIdx + 1], 10);
+    if (isNaN(waveNum) || waveNum <= 0) {
+      error('--wave-join requires a positive numeric wave number.');
+      return { action: 'error', error: 'invalid-argument', flag: '--wave-join', recovery: 'Provide the wave number: --wave-join <W>' };
+    }
+    const phaseDir = findPhaseDir(devcortexDir, phaseNumber);
+    if (!phaseDir) {
+      error(`Phase ${phaseNumber} directory not found.`);
+      return { action: 'error', error: 'phase-not-found' };
+    }
+    return handleWaveJoin(phaseDir, waveNum, devcortexDir, phaseNumber, state);
+  }
+
   // Monolithic mode flag (old behavior)
   const monolithicMode = args.includes('--monolithic');
 
   // Worktree isolation flag
   const useWorktree = args.includes('--worktree');
+
+  // Parallel wave isolation: default ON (clean per-plan branches → clean merge).
+  // --no-wave-isolation forces all parallel plans into the shared working tree.
+  const noWaveIsolation = args.includes('--no-wave-isolation');
 
   // Validate phase ordering
   const forceFlag = args.includes('--force');
@@ -608,6 +592,18 @@ async function run(args = [], opts = {}) {
       // Fallback: sequential scan (should not happen if wave-planner is correct)
       targetPlan = plans.find(p => !p.hasSummary);
     }
+  }
+
+  // ─── PARALLEL WAVE FAN-OUT ─────────────────────────────────────
+  // When the current wave has >1 independent plan (and no specific --plan was
+  // requested), generate executor prompts for ALL of them and emit an explicit
+  // orchestration contract so the main loop spawns them concurrently, instead
+  // of dripping one plan per invocation.
+  if (waveInfo && waveInfo.isParallel && !monolithicMode) {
+    return handleParallelWave({
+      waveInfo, plans, phaseDir, devcortexDir, phaseNumber, state,
+      noWaveIsolation, forceFlag
+    });
   }
 
   // All plans executed
@@ -958,4 +954,306 @@ async function run(args = [], opts = {}) {
   return result;
 }
 
-module.exports = { run, spotCheckPlan, countPlanTasks, countCompletedTasks, buildDebuggerSpawnInstructions, buildFailureInstructions, buildCheckpointInstructions, handleVerifyTask, buildTaskChecklist, buildPerTaskPrompt };
+/**
+ * Build the full executor prompt for one plan (whole-plan / monolithic
+ * granularity). This is the reusable form of the prompt assembled inline in
+ * run()'s monolithic path, used by the parallel-wave fan-out where each plan
+ * is handed to its own executor in a single turn.
+ * @returns {{ fullPrompt: string, summaryPath: string, model: string, taskCount: number }}
+ */
+function buildPlanExecutorPrompt(plan, planContent, devcortexDir, phaseNumber, state) {
+  const padded = padPhaseNumber(plan.num);
+  const summaryPath = path.join(path.dirname(plan.path), `SUMMARY-${padded}.md`);
+
+  const phaseMatch = planContent.match(/^phase:\s*(.+)$/m);
+  const planNumMatch = planContent.match(/^plan:\s*(.+)$/m);
+  const autonomousMatch = planContent.match(/^autonomous:\s*(true|false)/m);
+  const autonomous = autonomousMatch ? autonomousMatch[1] === 'true' : true;
+
+  const model = resolveModel('executor', state);
+  const framework = getDetectedFramework(devcortexDir);
+  const template = loadTemplateWithOverlay('executor', framework);
+  const taskCount = countPlanTasks(planContent);
+  const taskChecklist = buildTaskChecklist(planContent);
+
+  const prompt = interpolate(template, {
+    plan_path: plan.path,
+    summary_path: summaryPath,
+    plan_content: planContent,
+    phase: phaseMatch ? phaseMatch[1].trim() : String(phaseNumber),
+    plan_number: planNumMatch ? planNumMatch[1].trim() : String(plan.num),
+    subsystem: phaseMatch ? phaseMatch[1].trim() : String(phaseNumber),
+    stack_expertise: generateExpertise(devcortexDir, 'executor'),
+    task_count: String(taskCount),
+    task_checklist: taskChecklist
+  });
+
+  const failureInstructions = buildFailureInstructions();
+  const checkpointInstructions = autonomous ? '' : buildCheckpointInstructions();
+  const testFeedback = buildTestFeedbackSection(devcortexDir);
+  const phaseGoal = phaseMatch ? phaseMatch[1].trim() : '';
+  const specialistContext = buildSpecialistContext(devcortexDir, phaseGoal, planContent);
+  const errorHistory = compileErrorPatterns(devcortexDir, phaseNumber - 1);
+  const totalPhases = state.phase?.total || state.phase?.phases?.length || 0;
+  const phaseName = state.phase?.phases?.find(p => p.number === phaseNumber)?.name || '';
+  const phaseTypeContext = buildPhaseTypeContext(phaseNumber, totalPhases, phaseName, phaseGoal);
+
+  const fullPrompt = [
+    prompt,
+    '',
+    phaseTypeContext ? '\n' + phaseTypeContext : '',
+    specialistContext ? '\n' + specialistContext : '',
+    errorHistory.summary ? '\n' + errorHistory.summary : '',
+    failureInstructions,
+    checkpointInstructions ? '\n' + checkpointInstructions : '',
+    testFeedback ? '\n' + testFeedback : '',
+    '',
+    '> After completing all tasks, the orchestrator will verify this plan in the wave-join step.'
+  ].join('\n');
+
+  return { fullPrompt, summaryPath, model, taskCount };
+}
+
+/**
+ * Fan out a parallel wave: build executor prompts for every independent plan
+ * in the wave, isolate each in its own git worktree (unless disabled), and
+ * emit an explicit orchestration contract for the main loop to spawn them
+ * concurrently and then join.
+ * @returns {object}
+ */
+function handleParallelWave({ waveInfo, plans, phaseDir, devcortexDir, phaseNumber, state, noWaveIsolation }) {
+  const projectRoot = path.dirname(devcortexDir);
+  const isolate = !noWaveIsolation && isGitRepo(projectRoot);
+
+  // Budget pre-check across the whole fan-out (N plans cost N× a single
+  // executor) — done BEFORE any worktree side effects, estimated from plan
+  // file sizes like the single-plan path.
+  try {
+    let totalIn = 0;
+    for (const file of waveInfo.plansToExecute) {
+      const p = plans.find(pl => path.basename(pl.path) === file);
+      if (p) { try { totalIn += Math.ceil(fs.statSync(p.path).size / 4); } catch { /* */ } }
+    }
+    const spendCheck = canSpend(devcortexDir, estimateCost('inherit', totalIn, totalIn * 2));
+    if (!spendCheck.allowed) {
+      error(`Budget exceeded for parallel wave: ${spendCheck.reason}`);
+      return { action: 'error', error: 'budget-exceeded', reason: spendCheck.reason, budget_status: spendCheck.budget_status, recovery: 'Increase budget with: devcortex config budget.ceiling_usd <amount>, or run plans one at a time with --plan N' };
+    }
+    if (spendCheck.reason) output({ action: 'budget-warning', reason: spendCheck.reason }, `[devcortex] ${spendCheck.reason}`);
+  } catch { /* cost tracking failure is non-fatal */ }
+
+  const fanout = [];
+  for (const file of waveInfo.plansToExecute) {
+    const plan = plans.find(p => path.basename(p.path) === file);
+    if (!plan) continue;
+
+    let planContent;
+    try {
+      planContent = fs.readFileSync(plan.path, 'utf8');
+    } catch {
+      continue;
+    }
+    if (planContent.trim().length < 20) continue;
+
+    const padded = padPhaseNumber(plan.num);
+    const { fullPrompt, summaryPath, model } = buildPlanExecutorPrompt(plan, planContent, devcortexDir, phaseNumber, state);
+
+    // Per-plan worktree isolation (best effort — fall back to shared tree).
+    let worktree = null;
+    if (isolate) {
+      try {
+        worktree = createWorktree(projectRoot, `${phaseNumber}-plan-${padded}`);
+      } catch {
+        worktree = null; // branch/worktree may already exist; share the tree
+      }
+    }
+
+    logEvent(devcortexDir, phaseNumber, {
+      type: 'spawn', agent: 'executor', plan: padded, wave: waveInfo.currentWave,
+      parallel: true, model, worktree: worktree ? worktree.worktreePath : null
+    });
+
+    try {
+      const inputTokens = estimateTokens(fullPrompt);
+      recordInvocation(devcortexDir, {
+        agent: 'executor', phase: phaseNumber, plan: padded, model: model || 'inherit',
+        input_tokens: inputTokens, output_tokens: Math.ceil(inputTokens * 0.4)
+      });
+    } catch { /* non-fatal */ }
+
+    fanout.push({
+      plan_num: plan.num,
+      plan_path: plan.path,
+      summary_path: summaryPath,
+      prompt: fullPrompt,
+      model,
+      worktree_path: worktree ? worktree.worktreePath : null,
+      branch: worktree ? worktree.branch : null
+    });
+  }
+
+  if (fanout.length === 0) {
+    error('Parallel wave fan-out produced no executable plans.');
+    return { action: 'error', error: 'wave-fanout-empty', recovery: "Run 'devcortex plan' to (re)generate plans" };
+  }
+
+  // Mark phase executing (lock-guarded).
+  const lockResult = acquireLock(devcortexDir, { operation: 'execute-wave', phase: phaseNumber, wave: waveInfo.currentWave, agent: 'executor' });
+  if (!lockResult.acquired) {
+    error(`Execution lock held by another session (${lockResult.operation || 'unknown'}).`);
+    return { action: 'error', error: 'lock-held', details: lockResult, recovery: "Run 'devcortex recover --dismiss' to clear if stale" };
+  }
+  try {
+    syncPhaseStatus(state, 'executing', phaseNumber);
+    if (phaseNumber === state.phase.current && !state.phase.execution_started_at) {
+      state.phase.execution_started_at = new Date().toISOString();
+    }
+    writeState(devcortexDir, state);
+  } catch (e) {
+    error(`State transition failed: ${e.message}`);
+    return { action: 'error', error: 'state-transition-failed', recovery: 'Use --force to bypass or run devcortex recover' };
+  } finally {
+    releaseLock(devcortexDir);
+  }
+
+  const contract = buildParallelWaveContract({
+    wave: waveInfo.currentWave,
+    totalWaves: waveInfo.totalWaves,
+    plans: fanout,
+    phaseNumber
+  });
+
+  const result = {
+    action: 'execute-parallel-wave',
+    wave: waveInfo.currentWave,
+    total_waves: waveInfo.totalWaves,
+    isolated: isolate,
+    plans: fanout,
+    join_command: `npx devcortex execute --wave-join ${waveInfo.currentWave} --phase ${phaseNumber}`
+  };
+
+  const human = [
+    `[devcortex] Parallel wave ${waveInfo.currentWave}/${waveInfo.totalWaves}: ${fanout.length} independent plans`,
+    `[devcortex] Isolation: ${isolate ? 'per-plan git worktrees' : 'shared working tree'}`,
+    '',
+    contract,
+    ''
+  ];
+  for (const p of fanout) {
+    human.push(`### Plan ${padPhaseNumber(p.plan_num)}${p.worktree_path ? ` (worktree: ${p.worktree_path})` : ''}`);
+    human.push(`Summary output: ${p.summary_path}`);
+    human.push('');
+    human.push(p.prompt);
+    human.push('');
+    human.push('---');
+    human.push('');
+  }
+  output(result, human.join('\n'));
+  return result;
+}
+
+/**
+ * Join a parallel wave after its executors have finished: merge each plan's
+ * worktree branch, spot-check each plan, record authoritative per-plan results
+ * to wave-status-{W}.json, and advance (or re-queue failures).
+ * @returns {object}
+ */
+function handleWaveJoin(phaseDir, waveNum, devcortexDir, phaseNumber, state) {
+  const projectRoot = path.dirname(devcortexDir);
+  const wavePlans = getPhasePlans(phaseDir).filter(p => (Number.isInteger(p.wave) ? p.wave : 1) === waveNum);
+
+  if (wavePlans.length === 0) {
+    error(`No plans found in wave ${waveNum} of phase ${phaseNumber}.`);
+    return { action: 'error', error: 'wave-not-found', recovery: "Run 'devcortex progress' to inspect plans" };
+  }
+
+  const prior = readWaveStatus(phaseDir, waveNum) || { plans: {} };
+  const planResults = {};
+  const isGit = isGitRepo(projectRoot);
+
+  for (const plan of wavePlans) {
+    const padded = padPhaseNumber(plan.num);
+    const branch = `devcortex/phase-${phaseNumber}-plan-${padded}`;
+    const worktreePath = path.join(projectRoot, '.devcortex', 'worktrees', `${phaseNumber}-plan-${padded}`);
+    const hadWorktree = fs.existsSync(worktreePath);
+
+    // Skip plans already merged + passed in a prior join (idempotent re-run).
+    if (prior.plans && prior.plans[plan.file]?.status === 'passed') {
+      planResults[plan.file] = prior.plans[plan.file];
+      continue;
+    }
+
+    let merged = false;
+    let mergeConflict = false;
+    if (isGit && hadWorktree) {
+      merged = mergeWorktree(projectRoot, branch);
+      if (!merged) mergeConflict = true;
+    }
+
+    // Spot-check the plan against its SUMMARY + key files.
+    const summaryPath = path.join(phaseDir, `SUMMARY-${padded}.md`);
+    let expectedTaskCount = 0;
+    try {
+      expectedTaskCount = countPlanTasks(fs.readFileSync(plan.path, 'utf8'));
+    } catch { /* ignore */ }
+    const check = spotCheckPlan(phaseDir, plan.num, summaryPath, expectedTaskCount);
+
+    let status;
+    if (mergeConflict) status = 'merge-conflict';
+    else if (check.passed) status = 'passed';
+    else status = 'failed';
+
+    // Clean up the worktree only on a clean merge + pass.
+    if (status === 'passed' && hadWorktree) {
+      try { cleanupWorktree(projectRoot, worktreePath); } catch { /* best effort */ }
+    }
+
+    planResults[plan.file] = {
+      plan_num: plan.num,
+      status,
+      merged,
+      summary_complete: check.passed,
+      failed_checks: check.checks.filter(c => !c.passed).map(c => `${c.check}${c.file ? ':' + c.file : ''}`)
+    };
+
+    logEvent(devcortexDir, phaseNumber, {
+      type: 'wave-plan-joined', wave: waveNum, plan: padded, status, merged
+    });
+  }
+
+  const status = {
+    wave: waveNum,
+    phase: phaseNumber,
+    joined_at: new Date().toISOString(),
+    plans: planResults
+  };
+  writeWaveStatus(phaseDir, waveNum, status);
+
+  const passed = Object.values(planResults).filter(p => p.status === 'passed');
+  const failed = Object.values(planResults).filter(p => p.status !== 'passed');
+
+  if (failed.length === 0) {
+    // Wave complete — determine next action via the (now-updated) wave planner.
+    const next = getNextWave(phaseDir);
+    let nextAction, msg;
+    if (next.allComplete) {
+      try { syncPhaseStatus(state, 'executed', phaseNumber); writeState(devcortexDir, state); } catch { /* */ }
+      nextAction = `npx devcortex review --phase ${phaseNumber}`;
+      msg = `Wave ${waveNum} complete (${passed.length} plans). All waves done — review next.`;
+    } else {
+      nextAction = `npx devcortex execute --phase ${phaseNumber}`;
+      msg = `Wave ${waveNum} complete (${passed.length} plans). Next wave ${next.currentWave} ready.`;
+    }
+    output({ action: 'wave-joined', wave: waveNum, passed: passed.length, failed: 0, nextAction, status }, `[devcortex] ${msg}\n${pipelineGate(nextAction)}`);
+    return { action: 'wave-joined', wave: waveNum, passed: passed.length, failed: 0, nextAction, status };
+  }
+
+  // Some plans failed — re-running execute will re-queue only the failures.
+  const failList = failed.map(p => `plan ${padPhaseNumber(p.plan_num)} (${p.status})`).join(', ');
+  const nextAction = `npx devcortex execute --phase ${phaseNumber}`;
+  const msg = `Wave ${waveNum}: ${passed.length} passed, ${failed.length} failed — ${failList}. Re-run execute to retry failed plans.`;
+  output({ action: 'wave-join-failed', wave: waveNum, passed: passed.length, failed: failed.length, failures: failed, status, nextAction }, `[devcortex] ${msg}`);
+  return { action: 'wave-join-failed', wave: waveNum, passed: passed.length, failed: failed.length, failures: failed, status, nextAction };
+}
+
+module.exports = { run, spotCheckPlan, countPlanTasks, countCompletedTasks, buildDebuggerSpawnInstructions, buildFailureInstructions, buildCheckpointInstructions, handleVerifyTask, buildTaskChecklist, buildPerTaskPrompt, buildPlanExecutorPrompt, handleParallelWave, handleWaveJoin };
