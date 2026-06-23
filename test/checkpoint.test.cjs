@@ -61,3 +61,42 @@ test('full loop: --ask blocks, an external answer unblocks it', async () => {
   assert.match(stdout, /yes/, 'CLI prints the answer');
   assert.equal(cp.readRequest(dc), null, 'request cleaned up after answer');
 });
+
+test('isStale: fresh is not stale, >TTL is stale, missing created_at fails open', () => {
+  const now = new Date().toISOString();
+  const old = new Date(Date.now() - 40 * 60 * 1000).toISOString();
+  assert.equal(cp.isStale({ created_at: now }), false, 'just-created is fresh');
+  assert.equal(cp.isStale({ created_at: old }), true, '40min old exceeds 35min TTL');
+  assert.equal(cp.isStale({ created_at: new Date(Date.now() - 2000).toISOString() }, { ttlMs: 1000 }), true, 'custom 1s TTL');
+  assert.equal(cp.isStale({ question: 'no date' }), false, 'missing created_at fails open');
+  assert.equal(cp.isStale({ created_at: 'not-a-date' }), false, 'unparseable created_at fails open');
+  assert.equal(cp.isStale(null), false, 'null req is not stale');
+  assert.equal(cp.isStale(undefined), false, 'undefined req is not stale');
+});
+
+test('detect: returns a boolean interactive field (false under the test runner)', () => {
+  const d = cp.detect();
+  assert.equal(typeof d.interactive, 'boolean');
+  assert.equal(d.interactive, false, 'non-TTY test runner is headless');
+});
+
+test('readFresh: returns a fresh request, drops a stale one without deleting it', () => {
+  const dc = tmpDevcortex();
+
+  cp.writeRequest(dc, { id: 'cp-fresh', question: 'go?', created_at: new Date().toISOString() });
+  assert.equal(cp.readFresh(dc).id, 'cp-fresh', 'fresh request is visible');
+
+  const stale = { id: 'cp-stale', question: 'go?', created_at: new Date(Date.now() - 40 * 60 * 1000).toISOString() };
+  cp.writeRequest(dc, stale);
+  assert.equal(cp.readFresh(dc), null, 'stale request filtered from dashboard');
+  assert.equal(cp.readRequest(dc).id, 'cp-stale', 'raw readRequest still returns it — read-only, no deletion');
+});
+
+test('CLI --detect prints {interactive:false} when piped (non-TTY)', async () => {
+  const cli = path.join(__dirname, '..', 'bin', 'devcortex.cjs');
+  const out = await new Promise((resolve, reject) => {
+    execFile('node', [cli, 'checkpoint', '--detect'], (err, stdout) => err ? reject(err) : resolve(stdout));
+  });
+  const parsed = JSON.parse(out.trim());
+  assert.equal(parsed.interactive, false, 'piped (non-TTY) detect is headless');
+});
