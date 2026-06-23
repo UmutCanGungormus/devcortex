@@ -548,6 +548,7 @@
       border-radius: 10px; padding: 0.75rem 0.85rem; font-size: 0.78rem; max-height: 240px;
       overflow: auto; white-space: pre-wrap; color: var(--text); font-family: var(--mono); line-height: 1.6;
     }
+    .action-output .err { color: var(--bad); }
 
     /* Composer */
     .composer-input, .docs-editor {
@@ -1049,6 +1050,17 @@
       </div>
     </div>
 
+    <!-- Run command: stream a devcortex subcommand's output live over the WS -->
+    <div class="card card-wide">
+      <h2>Run command <span>devcortex subcommand · live output</span></h2>
+      <div class="actions" style="margin-top:0.2rem">
+        <input id="runCmdInput" class="composer-input" style="flex:1;min-width:14rem"
+          placeholder='progress · health · new-task "..."'>
+        <button class="act" id="runCmdBtn">Run</button>
+      </div>
+      <pre class="action-output" id="runOutput" style="display:none"></pre>
+    </div>
+
     <!-- Integrations: external task sources (Jira / Figma) pulled via MCP -->
     <div class="card card-wide" id="integrationsCard" style="display:none">
       <h2>Integrations <span>Jira · Figma · pulled via MCP</span></h2>
@@ -1144,6 +1156,13 @@
             render(msg.data);
           } else if (msg.type === 'multi' && msg.data) {
             renderMulti(msg.data);
+          } else if (msg.type === 'cmd-output' && msg.runId === activeRunId) {
+            appendRunOutput(msg.chunk, msg.stream === 'stderr');
+          } else if (msg.type === 'cmd-exit' && msg.runId === activeRunId) {
+            appendRunOutput('\n(exit ' + (msg.code != null ? msg.code : '?') + ')\n', msg.code !== 0);
+            activeRunId = null;
+            var rb = document.getElementById('runCmdBtn');
+            if (rb) rb.disabled = false;
           }
         };
       }
@@ -1668,6 +1687,46 @@
         var btn = e.target.closest('.act');
         if (!btn) return;
         runAction(btn.getAttribute('data-action'), btn.getAttribute('data-need'), btn);
+      });
+
+      // ── Run command: trigger a devcortex subcommand, stream output over WS ──
+      var activeRunId = null;
+      var runOutput = document.getElementById('runOutput');
+      function appendRunOutput(text, isErr) {
+        if (!runOutput) return;
+        if (isErr) {
+          var span = document.createElement('span');
+          span.className = 'err'; span.textContent = text;
+          runOutput.appendChild(span);
+        } else {
+          runOutput.appendChild(document.createTextNode(text));
+        }
+        runOutput.scrollTop = runOutput.scrollHeight;
+      }
+      function runCmd() {
+        var raw = document.getElementById('runCmdInput').value.trim();
+        if (!raw) return;
+        var parts = raw.split(/\s+/);
+        var cmd = parts[0];
+        var args = parts.slice(1); // argv elements; the server re-validates
+        var btn = document.getElementById('runCmdBtn');
+        btn.disabled = true;
+        runOutput.style.display = 'block';
+        runOutput.textContent = '$ devcortex ' + raw + '\n';
+        uiPost('/api/run', { cmd: cmd, args: args })
+          .then(function(res) {
+            if (res.ok && res.runId) {
+              activeRunId = res.runId; // output arrives async over the WS
+            } else {
+              appendRunOutput('ERROR: ' + (res.error || 'failed') + '\n', true);
+              btn.disabled = false;
+            }
+          })
+          .catch(function(e) { appendRunOutput('Request failed: ' + e + '\n', true); btn.disabled = false; });
+      }
+      document.getElementById('runCmdBtn').addEventListener('click', runCmd);
+      document.getElementById('runCmdInput').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); runCmd(); }
       });
 
       // ── Composer: queue tasks / leave notes ───────────────────
