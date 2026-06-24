@@ -1,5 +1,51 @@
 # Changelog
 
+## 1.2.0
+
+### Dashboard integrations (Jira / Figma)
+- **Per-project external task sources.** `devcortex integrations sync|show|clear`
+  caches normalized Jira issues / Figma frames (pulled over the connected
+  claude.ai MCP by a Claude session) into `.devcortex/integrations/*.json`; the
+  dashboard renders them in an Integrations card. Per-source `mode`
+  (`off|show|suggest|auto`) and `jql` are project config; `auto` auto-queues new
+  items as devcortex tasks. New `/devcortex:integrations` skill + `integrations.*`
+  config keys and default state.
+
+### Human-in-the-loop on the dashboard
+- **Checkpoint bridge.** Devcortex flows can surface a blocking question on the
+  dashboard ("Awaiting input" banner) and receive the answer back: agent posts via
+  `devcortex checkpoint --ask`, the dashboard GETs it and POSTs the answer. Awaiting
+  state shows as a per-project tab badge + fleet flag + desktop alert.
+- **`checkpoint.route` config** (`auto|dashboard|native`, default `auto`): route
+  devcortex-flow planning questions to the dashboard even in interactive sessions.
+  `auto` keeps today's TTY-detect behavior (headless→dashboard, interactive→native).
+- **Dismiss** a pending checkpoint from the banner (✕) without answering.
+- **Stale-checkpoint TTL** so a dead agent's checkpoint self-expires (35 min) and
+  stops showing a phantom question.
+- Fix: the checkpoint answer POST now includes `project`, so answering works in
+  global/multi-project mode (was a 403); `checkpoint-timeout` is emitted on stdout.
+
+### Dashboard UI
+- **Tabbed mission-control layout** — the 19 cards are grouped into 4 section tabs
+  (Overview / Activity / Cost / Tools), one pane visible at a time (persisted in
+  localStorage), cutting vertical scroll to a single screen. Hidden panes still
+  receive live updates.
+- **Command panel** (Tools tab) — run a `devcortex` subcommand from the browser and
+  stream its stdout/stderr live over the existing WebSocket. Subcommands-only
+  (validated against the command registry; argv array, never a shell), reusing the
+  `/api/action` CSRF + project-allowlist guards. SIGTERM timeout + output byte cap.
+- **Close session** ✕ on each project card — clears lock, stops auto, drops a pending
+  checkpoint, and demotes a running phase to idle (does not kill an external agent).
+- The live "active" dot now also lights for an active standalone new-task pipeline
+  (not just running phases/auto/lock).
+- Control Plane buttons get hover tooltips + readability bump; CLI JSON output is
+  pretty-printed; integration item links use a readable color on the dark theme.
+
+### Fixes
+- `config get <key>` now prints the value over a pipe (non-TTY) instead of `null`,
+  so scripts/skills can actually read config (this had silently broken
+  `checkpoint.route` routing).
+
 ## 1.1.0
 
 ### Critical fix
