@@ -15,6 +15,9 @@ const path = require('node:path');
 
 const REQ = 'checkpoint.json';
 const ANS = 'checkpoint-answer.json';
+// TTL anchored to ask()'s 30-min default + a 5-min grace so a legit long wait
+// is never dropped; a dead agent's orphan request self-expires past this.
+const STALE_MS = 35 * 60 * 1000;
 
 function reqPath(devcortexDir) { return path.join(devcortexDir, REQ); }
 function ansPath(devcortexDir) { return path.join(devcortexDir, ANS); }
@@ -28,6 +31,22 @@ function writeJsonAtomic(p, obj) {
 function readRequest(devcortexDir) {
   try { return JSON.parse(fs.readFileSync(reqPath(devcortexDir), 'utf8')); } catch { return null; }
 }
+
+/** True when a request is older than the TTL. Fails OPEN: a missing/unparseable
+ *  created_at (or a falsy req) is treated as NOT stale — never hide a question
+ *  we can't date. */
+function isStale(req, opts = {}) {
+  if (!req) return false;
+  const t = Date.parse(req.created_at);
+  if (Number.isNaN(t)) return false;
+  return Date.now() - t > (opts.ttlMs || STALE_MS);
+}
+
+/** readRequest, but drops a stale pending request (dashboard-visibility seam). */
+function readFresh(devcortexDir, opts) {
+  const r = readRequest(devcortexDir);
+  return r && !isStale(r, opts) ? r : null;
+}
 function readAnswer(devcortexDir) {
   try { return JSON.parse(fs.readFileSync(ansPath(devcortexDir), 'utf8')); } catch { return null; }
 }
@@ -37,6 +56,13 @@ function clear(devcortexDir) {
   for (const f of [reqPath(devcortexDir), ansPath(devcortexDir)]) {
     try { fs.unlinkSync(f); } catch { /* already gone */ }
   }
+}
+
+/** The one shared, deterministic headless cue: a real TTY on both stdin and
+ *  stdout. Background/parallel Tasks have no TTY → interactive:false. No env
+ *  sniffing, no per-skill heuristic. */
+function detect() {
+  return { interactive: !!(process.stdin && process.stdin.isTTY) && !!(process.stdout && process.stdout.isTTY) };
 }
 
 /** Block the current thread without a busy-loop (Atomics, like task-registry). */
@@ -77,4 +103,4 @@ function ask(devcortexDir, req, opts = {}) {
   return null;
 }
 
-module.exports = { reqPath, ansPath, readRequest, readAnswer, writeRequest, writeAnswer, clear, ask, REQ, ANS };
+module.exports = { reqPath, ansPath, readRequest, readFresh, readAnswer, writeRequest, writeAnswer, clear, ask, isStale, detect, REQ, ANS, STALE_MS };

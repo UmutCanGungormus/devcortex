@@ -11,6 +11,7 @@ const { output, error } = require('../core.cjs');
  *                      JSON: {"question":"...","options":["a","b"],"context":"..."}
  *                      Accepts @file.json to read the JSON from a file.
  *   --timeout <secs>   Max wait for --ask (default 1800).
+ *   --detect           Print {interactive:<bool>} — the shared headless cue.
  *   --status           Print the pending checkpoint, if any.
  *   --clear            Remove any pending checkpoint + answer.
  * @param {string[]} args
@@ -19,6 +20,11 @@ const { output, error } = require('../core.cjs');
 async function run(args = [], opts = {}) {
   const devcortexDir = opts.devcortexDir || path.join(process.cwd(), '.devcortex');
 
+  if (args.includes('--detect')) {
+    const d = cp.detect();
+    output({ action: 'checkpoint-detect', ...d }, `[devcortex] interactive: ${d.interactive}`);
+    return { action: 'checkpoint-detect', ...d };
+  }
   if (args.includes('--status')) {
     const r = cp.readRequest(devcortexDir);
     output({ action: 'checkpoint-status', pending: r }, r ? `[devcortex] pending checkpoint: ${r.question}` : '[devcortex] no pending checkpoint');
@@ -42,12 +48,14 @@ async function run(args = [], opts = {}) {
     const timeoutMs = toIdx >= 0 ? Math.max(10, parseInt(args[toIdx + 1], 10) || 1800) * 1000 : undefined;
 
     const ans = cp.ask(devcortexDir, req, { timeoutMs });
-    if (!ans) { error('Checkpoint timed out with no answer.'); return { action: 'checkpoint-timeout' }; }
+    // Emit the action on stdout (like every other branch) so a calling agent can
+    // see `checkpoint-timeout` and fall back, not just a stderr line it won't parse.
+    if (!ans) { output({ action: 'checkpoint-timeout' }, '[devcortex] checkpoint timed out with no answer'); return { action: 'checkpoint-timeout' }; }
     output({ action: 'checkpoint-answered', answer: ans.answer, raw: ans }, `[devcortex] checkpoint answer: ${ans.answer}`);
     return { action: 'checkpoint-answered', answer: ans.answer };
   }
 
-  error('Usage: devcortex checkpoint --ask <json> | --status | --clear');
+  error('Usage: devcortex checkpoint --ask <json> | --detect | --status | --clear');
   return { action: 'error', error: 'usage' };
 }
 

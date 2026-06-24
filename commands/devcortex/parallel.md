@@ -42,7 +42,22 @@ each other should run sequentially instead (plain `/devcortex:new-task`).
 
 <process>
 1. Parse the task descriptions from the arguments (one per quoted string). If none given, ask the
-   user with AskUserQuestion which independent tasks to run in parallel.
+   user which independent tasks to run in parallel: first read the route with
+   `devcortex config get checkpoint.route`. Treat an error / not-found / empty result as `auto`
+   (an unset key returns an error, NOT the default). Then:
+   - `native` → use native AskUserQuestion always; do NOT post a dashboard checkpoint.
+   - `dashboard` → ALWAYS route the question via `devcortex checkpoint --ask
+     '{"question":"...","options":["..."]}'`, even in an interactive terminal; use the returned
+     answer. On `checkpoint-timeout`, STOP and surface the timeout — do NOT pick an answer yourself
+     and do NOT fall back to the native picker.
+   - `auto` (default) → run `devcortex checkpoint --detect`; if `interactive:false` OR you are a
+     background/parallel Task, use `devcortex checkpoint --ask` (same timeout handling as above);
+     if `interactive:true`, use native AskUserQuestion.
+   In every mode: do NOT pick options yourself.
+   NOTE: the per-task background Tasks spawned in step 4 are headless by construction (no TTY) —
+   their pipelines MUST use `devcortex checkpoint --ask` for ANY blocking question regardless of
+   `checkpoint.route`, never native AskUserQuestion. A `native` route cannot run a TTY picker in a
+   background Task, so inside those spawned Tasks `native` falls back to `--ask`.
 2. Confirm git: run `git rev-parse --is-inside-work-tree`. Abort with a clear message if false.
 3. CREATE each task and capture its number + worktree:
    `npx devcortex new-task "<desc>" --parallel`  → note `task.num`, `worktree.path`, `branch`.

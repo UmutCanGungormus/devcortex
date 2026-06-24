@@ -77,6 +77,11 @@ function createDefaultState(platform) {
     budget: { ceiling_usd: null, warn_at_pct: 80, mode: 'warn' },
     timeout: { soft: 20, idle: 5, hard: 45, max_retries: 1, enabled: true },
     dashboard: { port: 3457, auto_open: true },
+    integrations: {
+      jira: { mode: 'off', jql: 'assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC' },
+      figma: { mode: 'off', file_key: '' },
+      poll_minutes: 10
+    },
     context: { preinline: true, budgets: {}, condensed_summaries: true },
     tasks: { current: null, count: 0, active: [], history: [] },
     stories: { current: null, count: 0, active: [], history: [] }

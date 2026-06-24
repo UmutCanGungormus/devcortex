@@ -155,17 +155,22 @@
       max-width: 1440px;
       margin: 0 auto;
       padding: 1.5rem 1.75rem 2.5rem;
+      overflow-y: auto;
+    }
+
+    /* Each section pane is the 2-col grid (the old .grid behavior), so within a
+       pane cards still pack two-up and .card-wide spans full width. */
+    .section-pane {
       display: grid;
       grid-template-columns: 1fr 1fr;
       grid-auto-rows: min-content;
       gap: 1.1rem;
-      overflow-y: auto;
     }
 
     .card-wide { grid-column: 1 / -1; }
 
     @media (max-width: 900px) {
-      .grid { grid-template-columns: 1fr; }
+      .section-pane { grid-template-columns: 1fr; }
     }
 
     .card {
@@ -455,7 +460,7 @@
       font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.16em;
       text-transform: uppercase; color: var(--text-mute); margin-right: 0.5rem; white-space: nowrap;
     }
-    .tab {
+    .tab, .section-tab {
       display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap;
       padding: 0.4rem 0.8rem; border-radius: 8px 8px 0 0;
       border: 1px solid transparent; border-bottom: none;
@@ -463,12 +468,12 @@
       font-size: 0.82rem; font-weight: 500;
       transition: background 0.15s, color 0.15s;
     }
-    .tab:hover { color: var(--text); background: var(--surface); }
-    .tab.active {
+    .tab:hover, .section-tab:hover { color: var(--text); background: var(--surface); }
+    .tab.active, .section-tab.active {
       color: var(--text); background: var(--surface);
       border-color: var(--line); position: relative;
     }
-    .tab.active::after {
+    .tab.active::after, .section-tab.active::after {
       content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
       background: var(--signal); box-shadow: 0 0 8px 0 rgba(56,214,200,0.6);
     }
@@ -478,10 +483,21 @@
     @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.45} }
     @media (prefers-reduced-motion: reduce) { .tab.live .tdot { animation: none; } }
 
+    /* Section-tab row: groups the card panes; independent container from .tabs#tabBar */
+    .section-tabs {
+      display: flex; gap: 0.4rem; max-width: 1440px; margin: 0 auto; width: 100%;
+      padding: 0.55rem 1.75rem 0; align-items: center;
+      border-bottom: 1px solid var(--line);
+    }
+    @media (max-width: 900px) {
+      .section-tabs { overflow-x: auto; flex-wrap: nowrap; }
+    }
+
     /* Control plane */
     .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .act {
-      background: var(--surface-2); color: var(--text-dim); border: 1px solid var(--line);
+      position: relative;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
       border-radius: 8px; padding: 0.5rem 0.85rem; cursor: pointer;
       font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.03em;
       transition: color 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
@@ -495,11 +511,44 @@
     .act:disabled { opacity: 0.45; cursor: wait; }
     .act-warn { border-color: rgba(231,180,60,0.4); color: #E7B43C; }
     .act-warn:hover { color: var(--ink); background: var(--warn); border-color: var(--warn); box-shadow: none; }
+
+    /* Hover tooltip explaining each action (data-tip), CSS-only, no external deps.
+       Rendered BELOW the button: the Control Plane sits at the top of the .grid
+       scroll container (overflow-y:auto), so a tooltip above the top button row
+       would be clipped. There is ample room beneath. */
+    .act[data-tip]::after {
+      content: attr(data-tip);
+      position: absolute; top: calc(100% + 9px); left: 50%;
+      transform: translateX(-50%) translateY(-4px);
+      background: var(--surface); color: var(--text); border: 1px solid var(--line);
+      border-radius: 8px; padding: 0.45rem 0.65rem;
+      font-family: var(--sans); font-size: 0.72rem; letter-spacing: 0; line-height: 1.4;
+      white-space: normal; width: max-content; max-width: 240px; text-align: left;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      opacity: 0; pointer-events: none; z-index: 60;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    .act[data-tip]::before {
+      content: ''; position: absolute; top: calc(100% + 4px); left: 50%;
+      transform: translateX(-50%);
+      border: 5px solid transparent; border-bottom-color: var(--line);
+      opacity: 0; pointer-events: none; z-index: 60; transition: opacity 0.14s ease;
+    }
+    .act[data-tip]:hover::after, .act[data-tip]:focus-visible::after {
+      opacity: 1; transform: translateX(-50%) translateY(0);
+    }
+    .act[data-tip]:hover::before, .act[data-tip]:focus-visible::before { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) {
+      .act[data-tip]::after { transition: opacity 0.14s ease; transform: translateX(-50%); }
+      .act[data-tip]:hover::after, .act[data-tip]:focus-visible::after { transform: translateX(-50%); }
+    }
+
     .action-output {
       margin-top: 0.85rem; background: var(--surface-2); border: 1px solid var(--line);
-      border-radius: 10px; padding: 0.75rem 0.85rem; font-size: 0.74rem; max-height: 240px;
-      overflow: auto; white-space: pre-wrap; color: var(--text-dim); font-family: var(--mono); line-height: 1.55;
+      border-radius: 10px; padding: 0.75rem 0.85rem; font-size: 0.78rem; max-height: 240px;
+      overflow: auto; white-space: pre-wrap; color: var(--text); font-family: var(--mono); line-height: 1.6;
     }
+    .action-output .err { color: var(--bad); }
 
     /* Composer */
     .composer-input, .docs-editor {
@@ -511,6 +560,19 @@
     .composer-hint { font-family: var(--mono); font-size: 0.72rem; color: var(--text-mute); align-self: center; }
     .composer-hint.ok { color: var(--ok); }
     .composer-hint.err { color: var(--bad); }
+    .intg-src { margin-bottom: 0.9rem; }
+    .intg-head { display: flex; align-items: center; gap: 0.5rem; font-family: var(--mono); font-size: 0.78rem; color: var(--text-mute); margin-bottom: 0.4rem; }
+    .intg-head b { color: var(--text); text-transform: uppercase; letter-spacing: 0.04em; }
+    .intg-badge { font-size: 0.68rem; padding: 0.05rem 0.4rem; border-radius: 6px; border: 1px solid var(--line); }
+    .intg-badge.auto { color: var(--ok); border-color: rgba(56,214,200,0.4); }
+    .intg-badge.err { color: var(--bad); border-color: rgba(255,107,107,0.4); }
+    .intg-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.5rem; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 0.35rem; }
+    .intg-item .k { font-family: var(--mono); font-size: 0.72rem; color: var(--text-mute); flex-shrink: 0; }
+    .intg-item .t { flex: 1; font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; }
+    .intg-item a.t:hover { color: var(--ok); text-decoration: underline; }
+    .intg-item .s { font-family: var(--mono); font-size: 0.68rem; color: var(--text-mute); flex-shrink: 0; }
+    .intg-item .act { flex-shrink: 0; padding: 0.2rem 0.55rem; font-size: 0.72rem; }
+    .intg-empty { font-size: 0.78rem; color: var(--text-mute); }
 
     /* Docs */
     .docs-layout { display: grid; grid-template-columns: 230px 1fr; gap: 1rem; }
@@ -610,6 +672,9 @@
     .fleet-card.alert { border-color: rgba(242,99,94,0.5); }
     .fleet-top { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.55rem; }
     .fleet-name { font-weight: 600; font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fleet-close { margin-left: auto; flex: none; background: transparent; border: 1px solid var(--line); color: var(--text-mute); border-radius: 5px; width: 18px; height: 18px; line-height: 1; padding: 0; font-size: 0.64rem; cursor: pointer; opacity: 0; transition: opacity 0.12s; }
+    .fleet-card:hover .fleet-close { opacity: 1; }
+    .fleet-close:hover { color: var(--bad); border-color: var(--bad); }
     .fleet-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-mute); flex: none; }
     .fleet-card.live .fleet-dot { background: var(--ok); box-shadow: 0 0 7px 0 rgba(79,208,138,0.8); animation: pulse-dot 1.8s ease-in-out infinite; }
     .fleet-meta { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.7rem; color: var(--text-dim); }
@@ -660,6 +725,8 @@
     .ckpt-head { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--warn); display: flex; align-items: center; gap: 0.5rem; }
     .ckpt-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 8px 1px rgba(231,180,60,0.8); animation: pulse-dot 1.2s ease-in-out infinite; }
     .ckpt-proj { color: var(--text-mute); }
+    .ckpt-dismiss { margin-left: auto; background: transparent; color: var(--text-mute); border: 1px solid var(--line); border-radius: 6px; width: 22px; height: 22px; line-height: 1; padding: 0; cursor: pointer; font-size: 0.78rem; }
+    .ckpt-dismiss:hover { color: var(--text); border-color: var(--warn); }
     .ckpt-q { font-size: 1rem; font-weight: 600; margin: 0.5rem 0 0.3rem; color: var(--text); }
     .ckpt-ctx { font-size: 0.82rem; color: var(--text-dim); margin-bottom: 0.5rem; white-space: pre-wrap; }
     .ckpt-opts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }
@@ -667,6 +734,10 @@
     .ckpt-opt:hover { filter: brightness(1.1); }
     .ckpt-input { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0.55rem 0.75rem; font-family: var(--sans); font-size: 0.86rem; margin-top: 0.4rem; }
     .ckpt-input:focus { outline: none; border-color: rgba(231,180,60,0.55); }
+
+    /* Awaiting-input badge on project tab + fleet card (reuses pulse-dot) */
+    .tawait { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 6px 1px rgba(231,180,60,0.8); animation: pulse-dot 1.2s ease-in-out infinite; margin-left: 0.3rem; }
+    .fleet-flag.awaiting { color: var(--warn); border-color: rgba(231,180,60,0.45); }
 
     /* Command palette */
     .palette-overlay {
@@ -786,10 +857,18 @@
   <!-- Fleet overview (global mode): every project at a glance -->
   <div class="fleet" id="fleet"></div>
 
+  <!-- Section tabs: group the card panes into a single-screen view -->
+  <nav class="section-tabs" id="sectionTabs" role="tablist" aria-label="Dashboard sections">
+    <button class="section-tab active" role="tab" data-section="overview" aria-selected="true">Overview</button>
+    <button class="section-tab" role="tab" data-section="activity" aria-selected="false">Activity</button>
+    <button class="section-tab" role="tab" data-section="cost" aria-selected="false">Cost</button>
+    <button class="section-tab" role="tab" data-section="tools" aria-selected="false">Tools</button>
+  </nav>
+
   <!-- Checkpoint banner: an agent is waiting for human input -->
   <div class="ckpt" id="ckpt" style="display:none">
     <div class="ckpt-inner">
-      <div class="ckpt-head"><span class="ckpt-pulse"></span> Awaiting input <span class="ckpt-proj" id="ckptProj"></span></div>
+      <div class="ckpt-head"><span class="ckpt-pulse"></span> Awaiting input <span class="ckpt-proj" id="ckptProj"></span><button class="ckpt-dismiss" id="ckptDismiss" title="Dismiss — clears the pending checkpoint without answering">✕</button></div>
       <div class="ckpt-q" id="ckptQ"></div>
       <div class="ckpt-ctx" id="ckptCtx" style="display:none"></div>
       <div class="ckpt-opts" id="ckptOpts"></div>
@@ -809,6 +888,7 @@
   </div>
 
   <div class="grid">
+   <section class="section-pane" data-section="overview">
     <!-- Project Info -->
     <div class="card card-project" id="projectCard">
       <h2>Project</h2>
@@ -900,22 +980,59 @@
       </div>
     </div>
 
+    <!-- Waves -->
+    <div class="card card-wide">
+      <h2>Waves <span id="waveCounter" style="color:var(--text-dim);font-weight:400"></span></h2>
+      <div id="waveList"><span class="empty-note">No waves in current phase</span></div>
+    </div>
+   </section>
+
+   <section class="section-pane" data-section="activity">
+    <!-- Live Log: real-time event stream -->
+    <div class="card card-wide">
+      <h2>Live Log <span>real-time events</span></h2>
+      <ul class="log-list" id="logList"><li class="empty-note">No events yet</li></ul>
+    </div>
+
+    <!-- Activity Ledger -->
+    <div class="card card-wide">
+      <h2>Activity Ledger <span>cross-session</span></h2>
+      <ul class="ledger-list" id="ledgerList"><li class="empty-note">No activity recorded</li></ul>
+    </div>
+   </section>
+
+   <section class="section-pane" data-section="cost">
+    <!-- Cost by Agent -->
+    <div class="card">
+      <h2>Cost by Agent</h2>
+      <div id="costByAgent"><span class="empty-note">No cost data</span></div>
+    </div>
+
+    <!-- Cost Analytics: spend over time + burn-down + projection -->
+    <div class="card card-wide">
+      <h2>Cost Analytics <span id="costProjection"></span></h2>
+      <div class="cost-chart-wrap"><svg id="costChart" class="cost-chart" preserveAspectRatio="none"></svg></div>
+      <div id="costByPhase" class="byphase"></div>
+    </div>
+   </section>
+
+   <section class="section-pane" data-section="tools">
     <!-- Control Plane Actions -->
     <div class="card card-wide">
       <h2>Control Plane</h2>
       <div class="actions" id="actions">
-        <button class="act" data-action="progress">Progress</button>
-        <button class="act" data-action="health">Health</button>
-        <button class="act" data-action="detect">Detect</button>
-        <button class="act" data-action="ledger">Ledger</button>
-        <button class="act" data-action="review" data-need="phase">Review phase</button>
-        <button class="act" data-action="verify" data-need="phase">Verify phase</button>
-        <button class="act" data-action="complete" data-need="phase">Complete phase</button>
-        <button class="act" data-action="wave-join" data-need="wave">Wave-join</button>
-        <button class="act" data-action="enrich">Enrich (agents)</button>
-        <button class="act" data-action="enrich-refresh">Enrich · refresh</button>
-        <button class="act act-warn" data-action="auto-stop">Stop auto</button>
-        <button class="act act-warn" data-action="recover-dismiss">Dismiss lock</button>
+        <button class="act" data-action="progress" data-tip="Show current project status and the next recommended action">Progress</button>
+        <button class="act" data-action="health" data-tip="Run health diagnostics and auto-repair safe issues">Health</button>
+        <button class="act" data-action="detect" data-tip="Re-scan project stack, framework, and infrastructure">Detect</button>
+        <button class="act" data-action="ledger" data-tip="Open the cross-session activity ledger — what each agent did">Ledger</button>
+        <button class="act" data-action="review" data-need="phase" data-tip="Run code review on a phase's work before verification">Review phase</button>
+        <button class="act" data-action="verify" data-need="phase" data-tip="Verify a phase's completed work against its must-haves">Verify phase</button>
+        <button class="act" data-action="complete" data-need="phase" data-tip="Complete a phase and archive its milestone">Complete phase</button>
+        <button class="act" data-action="wave-join" data-need="wave" data-tip="Join parallel wave tasks back together after they finish">Wave-join</button>
+        <button class="act" data-action="enrich" data-tip="Enrich the project with specialist agents and Context7 docs">Enrich (agents)</button>
+        <button class="act" data-action="enrich-refresh" data-tip="Refresh existing specialist agents and their documentation">Enrich · refresh</button>
+        <button class="act act-warn" data-action="auto-stop" data-tip="Stop the autonomous phase-execution loop">Stop auto</button>
+        <button class="act act-warn" data-action="recover-dismiss" data-tip="Dismiss a stale session lock left behind by a crash">Dismiss lock</button>
       </div>
       <pre class="action-output" id="actionOutput" style="display:none"></pre>
     </div>
@@ -931,6 +1048,24 @@
         <button class="act" id="composerNote">Leave note → inbox</button>
         <span class="composer-hint" id="composerHint"></span>
       </div>
+    </div>
+
+    <!-- Run command: stream a devcortex subcommand's output live over the WS -->
+    <div class="card card-wide">
+      <h2>Run command <span>devcortex subcommand · live output</span></h2>
+      <div class="actions" style="margin-top:0.2rem">
+        <input id="runCmdInput" class="composer-input" style="flex:1;min-width:14rem"
+          placeholder='progress · health · new-task "..."'>
+        <button class="act" id="runCmdBtn">Run</button>
+      </div>
+      <pre class="action-output" id="runOutput" style="display:none"></pre>
+    </div>
+
+    <!-- Integrations: external task sources (Jira / Figma) pulled via MCP -->
+    <div class="card card-wide" id="integrationsCard" style="display:none">
+      <h2>Integrations <span>Jira · Figma · pulled via MCP</span></h2>
+      <div id="integrationsBody"></div>
+      <span class="composer-hint" id="integrationsHint" style="margin-top:0.6rem;display:block"></span>
     </div>
 
     <!-- Docs: read project artifacts, edit human docs -->
@@ -953,12 +1088,6 @@
       </div>
     </div>
 
-    <!-- Waves -->
-    <div class="card card-wide">
-      <h2>Waves <span id="waveCounter" style="color:var(--text-dim);font-weight:400"></span></h2>
-      <div id="waveList"><span class="empty-note">No waves in current phase</span></div>
-    </div>
-
     <!-- Git, Worktrees & Parallel Tasks -->
     <div class="card">
       <h2>Git &amp; Worktrees</h2>
@@ -967,29 +1096,10 @@
       <ul class="mini-list" id="taskList"></ul>
     </div>
 
-    <!-- Cost by Agent -->
-    <div class="card">
-      <h2>Cost by Agent</h2>
-      <div id="costByAgent"><span class="empty-note">No cost data</span></div>
-    </div>
-
-    <!-- Cost Analytics: spend over time + burn-down + projection -->
-    <div class="card card-wide">
-      <h2>Cost Analytics <span id="costProjection"></span></h2>
-      <div class="cost-chart-wrap"><svg id="costChart" class="cost-chart" preserveAspectRatio="none"></svg></div>
-      <div id="costByPhase" class="byphase"></div>
-    </div>
-
     <!-- Quality timeline: verify / review / spec scores per phase -->
     <div class="card card-wide">
       <h2>Quality <span>verify · review · spec, per phase</span></h2>
       <div id="qualityTimeline"><span class="empty-note">No quality data yet</span></div>
-    </div>
-
-    <!-- Live Log: real-time event stream -->
-    <div class="card card-wide">
-      <h2>Live Log <span>real-time events</span></h2>
-      <ul class="log-list" id="logList"><li class="empty-note">No events yet</li></ul>
     </div>
 
     <!-- Changes: git diff vs HEAD -->
@@ -1000,12 +1110,7 @@
       <pre class="diff-stat" id="diffStat">Click Refresh to load the working-tree diff.</pre>
       <pre class="diff-patch" id="diffPatch" style="display:none"></pre>
     </div>
-
-    <!-- Activity Ledger -->
-    <div class="card card-wide">
-      <h2>Activity Ledger <span>cross-session</span></h2>
-      <ul class="ledger-list" id="ledgerList"><li class="empty-note">No activity recorded</li></ul>
-    </div>
+   </section>
   </div>
 
   <script>
@@ -1051,6 +1156,13 @@
             render(msg.data);
           } else if (msg.type === 'multi' && msg.data) {
             renderMulti(msg.data);
+          } else if (msg.type === 'cmd-output' && msg.runId === activeRunId) {
+            appendRunOutput(msg.chunk, msg.stream === 'stderr');
+          } else if (msg.type === 'cmd-exit' && msg.runId === activeRunId) {
+            appendRunOutput('\n(exit ' + (msg.code != null ? msg.code : '?') + ')\n', msg.code !== 0);
+            activeRunId = null;
+            var rb = document.getElementById('runCmdBtn');
+            if (rb) rb.disabled = false;
           }
         };
       }
@@ -1108,6 +1220,7 @@
         renderCheckpoint(s.checkpoint);
         renderLog(s.events);
         renderCostChart(s.costAnalytics);
+        renderIntegrations(s.integrations);
 
         // Interactive panels: refresh on project change (keyed, not every tick)
         loadDocs();
@@ -1144,10 +1257,11 @@
         for (var i = 0; i < projects.length; i++) {
           var p = projects[i];
           var active = p.path === selectedProject;
-          html += '<button class="tab' + (active ? ' active' : '') + (p.active ? ' live' : '') + '" data-path="' + escapeAttr(p.path) + '">';
+          html += '<button class="tab' + (active ? ' active' : '') + (p.active ? ' live' : '') + (p.awaitingInput ? ' awaiting' : '') + '" data-path="' + escapeAttr(p.path) + '">';
           html += '<span class="tdot"></span>';
           html += '<span>' + escapeHtml(p.name) + '</span>';
           html += '<span class="tcost">' + (p.phaseCurrent || 0) + '/' + (p.phaseTotal || 0) + (p.cost ? ' · $' + p.cost.toFixed(2) : '') + '</span>';
+          if (p.awaitingInput) html += '<span class="tawait" title="Waiting for input"></span>';
           html += '</button>';
         }
         bar.innerHTML = html;
@@ -1166,14 +1280,15 @@
         var html = '';
         for (var i = 0; i < projects.length; i++) {
           var p = projects[i];
-          var alert = p.stuck || p.budgetStatus === 'over';
+          var alert = p.stuck || p.budgetStatus === 'over' || p.awaitingInput;
           var cls = 'fleet-card' + (p.path === selectedProject ? ' active-tab' : '') + (p.active ? ' live' : '') + (alert ? ' alert' : '');
           html += '<div class="' + cls + '" data-path="' + escapeAttr(p.path) + '">';
-          html += '<div class="fleet-top"><span class="fleet-dot"></span><span class="fleet-name">' + escapeHtml(p.name) + '</span></div>';
+          html += '<div class="fleet-top"><span class="fleet-dot"></span><span class="fleet-name">' + escapeHtml(p.name) + '</span><button class="fleet-close" data-close="' + escapeAttr(p.path) + '" title="Close session — clear lock, stop auto, drop pending checkpoint, demote a running phase">✕</button></div>';
           html += '<div class="fleet-meta"><span class="fleet-status">' + escapeHtml(p.status) + '</span><span>' + (p.phaseCurrent || 0) + '/' + (p.phaseTotal || 0) + ' · $' + (p.cost || 0).toFixed(2) + '</span></div>';
           var flags = '';
           if (p.activeAgent) flags += '<span class="fleet-flag agent">▸ ' + escapeHtml(p.activeAgent) + '</span>';
           if (p.stuck) flags += '<span class="fleet-flag stuck">STUCK</span>';
+          if (p.awaitingInput) flags += '<span class="fleet-flag awaiting">AWAITING</span>';
           if (p.budgetStatus === 'over') flags += '<span class="fleet-flag budget">BUDGET</span>';
           else if (p.budgetStatus === 'warn') flags += '<span class="fleet-flag budget">$' + (p.budgetPct || 0) + '%</span>';
           if (flags) html += '<div class="fleet-flags">' + flags + '</div>';
@@ -1181,7 +1296,19 @@
         }
         fleet.innerHTML = html;
       }
+      // Close a project's session: clear its live-session state (lock, auto,
+      // checkpoint) and demote a running phase so it reads as idle. Does NOT
+      // kill the external agent process — the dashboard cannot reach it.
+      function closeSession(projectPath) {
+        if (!projectPath) return;
+        if (!confirm('Close session for "' + projectPath.split('/').pop() + '"?\n\nClears lock, stops auto, drops any pending checkpoint, and demotes a running phase to planned.\nDoes NOT kill a running agent process.')) return;
+        uiPost('/api/action', { action: 'close-session', project: projectPath }).then(function(res) {
+          if (!res.ok) alert('Close session failed: ' + (res.error || 'unknown'));
+        }).catch(function(e) { alert('Request failed: ' + e); });
+      }
       document.getElementById('fleet').addEventListener('click', function(e) {
+        var closeBtn = e.target.closest('.fleet-close');
+        if (closeBtn) { e.stopPropagation(); closeSession(closeBtn.getAttribute('data-close')); return; }
         var card = e.target.closest('.fleet-card');
         if (!card) return;
         selectedProject = card.getAttribute('data-path');
@@ -1208,12 +1335,13 @@
         for (var i = 0; i < projects.length; i++) {
           var p = projects[i];
           var prev = prevSignals[p.path];
-          var sig = { status: p.status, stuck: !!p.stuck, budget: p.budgetStatus };
+          var sig = { status: p.status, stuck: !!p.stuck, budget: p.budgetStatus, awaiting: !!p.awaitingInput };
           if (prev) {
             if (sig.status !== prev.status && (sig.status === 'complete' || sig.status === 'verified'))
               notify(p.name + ': phase ' + sig.status, 'Phase ' + p.phaseCurrent + '/' + p.phaseTotal);
             if (sig.stuck && !prev.stuck) notify(p.name + ': stuck', 'An agent may be stuck — check in.');
             if (sig.budget === 'over' && prev.budget !== 'over') notify(p.name + ': budget exceeded', 'Spend $' + (p.cost || 0).toFixed(2));
+            if (sig.awaiting && !prev.awaiting) notify(p.name + ': waiting for input', 'A project is blocked on a checkpoint — open the dashboard to answer.');
           }
           prevSignals[p.path] = sig;
         }
@@ -1441,6 +1569,57 @@
         el.innerHTML = html;
       }
 
+      function relTime(iso) {
+        if (!iso) return 'never';
+        var diff = (Date.now() - new Date(iso).getTime()) / 1000;
+        if (diff < 60) return 'just now';
+        if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+        if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+        return Math.floor(diff / 86400) + 'd ago';
+      }
+      function renderIntegrations(intg) {
+        var card = document.getElementById('integrationsCard');
+        var body = document.getElementById('integrationsBody');
+        if (!card || !body) return;
+        var sources = (intg && intg.sources) || [];
+        // Show the card once a source is enabled (mode != off) or has synced —
+        // so turning a source on makes the panel appear before the first sync.
+        var active = sources.filter(function(s) { return s.enabled || s.synced_at || s.count; });
+        if (active.length === 0) { card.style.display = 'none'; return; }
+        card.style.display = '';
+        var html = '';
+        for (var i = 0; i < active.length; i++) {
+          var s = active[i];
+          var canQueue = s.mode === 'suggest' || s.mode === 'auto';
+          html += '<div class="intg-src">';
+          html += '<div class="intg-head"><b>' + escapeHtml(s.source) + '</b>';
+          html += '<span class="intg-badge' + (s.mode === 'auto' ? ' auto' : '') + '">' + escapeHtml(s.mode || 'off') + '</span>';
+          if (s.synced_at) html += '<span>' + s.count + ' item' + (s.count === 1 ? '' : 's') + ' · synced ' + relTime(s.synced_at) + '</span>';
+          else html += '<span>not synced yet</span>';
+          if (s.error) html += '<span class="intg-badge err" title="' + escapeHtml(s.error) + '">error</span>';
+          html += '</div>';
+          if (!s.synced_at) {
+            html += '<div class="intg-empty">Enabled but not synced. Run <code>/devcortex:integrations</code> in a Claude session (it pulls via MCP).</div>';
+          } else if (!s.items || !s.items.length) {
+            html += '<div class="intg-empty">No items.</div>';
+          } else {
+            for (var j = 0; j < s.items.length; j++) {
+              var it = s.items[j];
+              var label = (it.key || '') + ': ' + (it.title || '');
+              html += '<div class="intg-item">';
+              html += '<span class="k">' + escapeHtml(it.key || '') + '</span>';
+              if (it.url) html += '<a class="t" href="' + escapeHtml(it.url) + '" target="_blank" rel="noopener">' + escapeHtml(it.title || '') + '</a>';
+              else html += '<span class="t">' + escapeHtml(it.title || '') + '</span>';
+              if (it.status) html += '<span class="s">' + escapeHtml(it.status) + '</span>';
+              if (canQueue) html += '<button class="act intg-queue" data-label="' + escapeHtml(label) + '">→ Task</button>';
+              html += '</div>';
+            }
+          }
+          html += '</div>';
+        }
+        body.innerHTML = html;
+      }
+
       function renderLedger(rows) {
         var el = document.getElementById('ledgerList');
         if (!rows || rows.length === 0) {
@@ -1464,6 +1643,13 @@
 
       // ── Control-plane action buttons ──────────────────────────
       var actionOutput = document.getElementById('actionOutput');
+      // Pretty-print JSON CLI output so the well is readable; pass through plain text unchanged.
+      function prettyOutput(out) {
+        if (!out) return out;
+        var t = out.trim();
+        if (t.charAt(0) !== '{' && t.charAt(0) !== '[') return out;
+        try { return JSON.stringify(JSON.parse(t), null, 2); } catch (e) { return out; }
+      }
       function runAction(action, need, btn) {
         var payload = { action: action };
         if (selectedProject) payload.project = selectedProject; // global mode target
@@ -1491,7 +1677,8 @@
           .then(function(r) { return r.json(); })
           .then(function(res) {
             var head = (res.ok ? '✓' : '✗') + ' devcortex ' + (res.argv ? res.argv.join(' ') : action) + '  (exit ' + (res.code != null ? res.code : '?') + ')\n\n';
-            actionOutput.textContent = head + (res.error ? 'ERROR: ' + res.error : (res.stdout || '') + (res.stderr ? '\n[stderr]\n' + res.stderr : ''));
+            var body = res.error ? 'ERROR: ' + res.error : (prettyOutput(res.stdout) || '') + (res.stderr ? '\n[stderr]\n' + res.stderr : '');
+            actionOutput.textContent = head + body;
           })
           .catch(function(e) { actionOutput.textContent = 'Request failed: ' + e; })
           .finally(function() { if (btn) { btn.disabled = false; } });
@@ -1500,6 +1687,46 @@
         var btn = e.target.closest('.act');
         if (!btn) return;
         runAction(btn.getAttribute('data-action'), btn.getAttribute('data-need'), btn);
+      });
+
+      // ── Run command: trigger a devcortex subcommand, stream output over WS ──
+      var activeRunId = null;
+      var runOutput = document.getElementById('runOutput');
+      function appendRunOutput(text, isErr) {
+        if (!runOutput) return;
+        if (isErr) {
+          var span = document.createElement('span');
+          span.className = 'err'; span.textContent = text;
+          runOutput.appendChild(span);
+        } else {
+          runOutput.appendChild(document.createTextNode(text));
+        }
+        runOutput.scrollTop = runOutput.scrollHeight;
+      }
+      function runCmd() {
+        var raw = document.getElementById('runCmdInput').value.trim();
+        if (!raw) return;
+        var parts = raw.split(/\s+/);
+        var cmd = parts[0];
+        var args = parts.slice(1); // argv elements; the server re-validates
+        var btn = document.getElementById('runCmdBtn');
+        btn.disabled = true;
+        runOutput.style.display = 'block';
+        runOutput.textContent = '$ devcortex ' + raw + '\n';
+        uiPost('/api/run', { cmd: cmd, args: args })
+          .then(function(res) {
+            if (res.ok && res.runId) {
+              activeRunId = res.runId; // output arrives async over the WS
+            } else {
+              appendRunOutput('ERROR: ' + (res.error || 'failed') + '\n', true);
+              btn.disabled = false;
+            }
+          })
+          .catch(function(e) { appendRunOutput('Request failed: ' + e + '\n', true); btn.disabled = false; });
+      }
+      document.getElementById('runCmdBtn').addEventListener('click', runCmd);
+      document.getElementById('runCmdInput').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); runCmd(); }
       });
 
       // ── Composer: queue tasks / leave notes ───────────────────
@@ -1538,6 +1765,24 @@
       document.getElementById('composerQuick').addEventListener('click', function() { composerRun('quick'); });
       document.getElementById('composerTask').addEventListener('click', function() { composerRun('new-task'); });
       document.getElementById('composerNote').addEventListener('click', function() { composerRun('note'); });
+
+      // Integrations: queue an external item as a devcortex task (suggest/auto modes).
+      function integrationsHint(msg, cls) {
+        var h = document.getElementById('integrationsHint');
+        if (h) { h.textContent = msg; h.className = 'composer-hint' + (cls ? ' ' + cls : ''); }
+      }
+      document.getElementById('integrationsBody').addEventListener('click', function(e) {
+        var btn = e.target.closest ? e.target.closest('.intg-queue') : null;
+        if (!btn) return;
+        var label = btn.getAttribute('data-label') || '';
+        if (label.length < 3) { integrationsHint('Item has no usable title.', 'err'); return; }
+        btn.disabled = true;
+        integrationsHint('Queuing "' + label.slice(0, 60) + '"…');
+        uiPost('/api/action', { action: 'new-task', text: label }).then(function(res) {
+          if (res.ok) integrationsHint('Queued ✓ devcortex ' + (res.argv ? res.argv.join(' ') : 'new-task'), 'ok');
+          else { integrationsHint('Error: ' + (res.error || 'failed'), 'err'); btn.disabled = false; }
+        }).catch(function(err) { integrationsHint('Request failed: ' + err, 'err'); btn.disabled = false; });
+      });
 
       // ── Docs: read artifacts, edit human docs ─────────────────
       var docsProject = '__none__';
@@ -1768,9 +2013,18 @@
       }
       function answerCheckpoint(answer) {
         if (!currentCheckpoint) return;
-        uiPost('/api/checkpoint', { id: currentCheckpoint.id, answer: answer }).then(function(res) {
+        uiPost('/api/checkpoint', { project: selectedProject, id: currentCheckpoint.id, answer: answer }).then(function(res) {
           if (res.ok) { document.getElementById('ckpt').style.display = 'none'; document.getElementById('ckptInput').value = ''; currentCheckpoint = null; }
           else alert('Answer failed: ' + (res.error || 'unknown'));
+        });
+      }
+      // Dismiss: clear the pending checkpoint without answering. A blocked agent,
+      // if any, keeps waiting until its own timeout — this just closes it here.
+      function dismissCheckpoint() {
+        if (!currentCheckpoint) return;
+        uiPost('/api/checkpoint', { project: selectedProject, id: currentCheckpoint.id, dismiss: true }).then(function(res) {
+          if (res.ok) { document.getElementById('ckpt').style.display = 'none'; document.getElementById('ckptInput').value = ''; currentCheckpoint = null; }
+          else alert('Dismiss failed: ' + (res.error || 'unknown'));
         });
       }
       document.getElementById('ckptOpts').addEventListener('click', function(e) {
@@ -1779,6 +2033,7 @@
       document.getElementById('ckptInput').addEventListener('keydown', function(e) {
         if (e.key === 'Enter') { var v = e.target.value.trim(); if (v) answerCheckpoint(v); }
       });
+      document.getElementById('ckptDismiss').addEventListener('click', dismissCheckpoint);
 
       // ── Roadmap flow ──────────────────────────────────────────
       function renderRoadmap(phases) {
@@ -1846,6 +2101,29 @@
         else if (e.key === 'Enter') { e.preventDefault(); runPalette(paletteSel); }
       });
       paletteOverlay.addEventListener('click', function(e) { if (e.target === paletteOverlay) closePalette(); });
+
+      // --- Section tabs: toggle which card pane is visible (chrome stays put) ---
+      var SECTION_KEY = 'devcortex.dashboard.section';
+      var VALID_SECTIONS = ['overview', 'activity', 'cost', 'tools'];
+      function showSection(name) {
+        if (VALID_SECTIONS.indexOf(name) < 0) name = 'overview';
+        document.querySelectorAll('.section-pane').forEach(function(p) {
+          p.style.display = (p.getAttribute('data-section') === name) ? '' : 'none';
+        });
+        document.querySelectorAll('.section-tab').forEach(function(t) {
+          var on = t.getAttribute('data-section') === name;
+          t.classList.toggle('active', on);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        try { localStorage.setItem(SECTION_KEY, name); } catch (e) {}
+      }
+      document.getElementById('sectionTabs').addEventListener('click', function(e) {
+        var b = e.target.closest('.section-tab');
+        if (b) showSection(b.getAttribute('data-section'));
+      });
+      var savedSection;
+      try { savedSection = localStorage.getItem(SECTION_KEY); } catch (e) {}
+      showSection(savedSection || 'overview');
 
       connect();
     })();
