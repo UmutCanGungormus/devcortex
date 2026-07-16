@@ -27,7 +27,8 @@ const USAGE = [
   '  record <name> [...]        Persist processed ids / cursor / outcome',
   '  state <name>               Show cursor / processed / last run',
   '  enable|disable <name>      Toggle the recipe on/off (off by default)',
-  '  set <name> [--max-items N] [--draft-pr true|false]'
+  '  set <name> [--max-items N] [--draft-pr true|false] [--route <json>]',
+  '  install <name> [--cron <expr>]  Print the /schedule routine spec'
 ].join('\n');
 
 function nowIso() { return new Date().toISOString(); }
@@ -59,6 +60,7 @@ async function run(args = [], opts = {}) {
       'max-items': { type: 'string' },
       'draft-pr': { type: 'string' },
       route: { type: 'string' },
+      cron: { type: 'string' },
       json: { type: 'boolean', default: false }
     },
     strict: false,
@@ -86,6 +88,7 @@ async function run(args = [], opts = {}) {
     case 'enable': return doToggle(recipe, true);
     case 'disable': return doToggle(recipe, false);
     case 'set': return doSet(recipe, values);
+    case 'install': return doInstall(recipe, values);
     default:
       error(`Unknown pipeline subcommand: '${sub}'`);
       output({ action: 'pipeline-help', usage: USAGE }, prefix(USAGE));
@@ -111,6 +114,17 @@ function doRun(recipe, values, opts) {
   const state = readState(recipe.name);
   const g = effectiveGuardrails(recipe, state);
   const dryRun = !!values['dry-run'];
+
+  // Global kill-switch (config pipelines.enabled, default true).
+  try {
+    const { getConfig } = require('../config.cjs');
+    const dcDir = opts.devcortexDir || path.join(process.cwd(), '.devcortex');
+    if (getConfig(dcDir, 'pipelines.enabled', { global: true }) === false ||
+        getConfig(dcDir, 'pipelines.enabled') === false) {
+      error('All pipelines are disabled (pipelines.enabled=false). Re-enable with: devcortex config set pipelines.enabled true');
+      return { action: 'error', error: 'pipelines-disabled' };
+    }
+  } catch { /* config optional */ }
 
   if (!state.enabled) {
     error(`Recipe '${recipe.name}' is disabled. Enable it first: devcortex pipeline enable ${recipe.name}`);
@@ -304,6 +318,39 @@ function doSet(recipe, values) {
   output({ action: 'pipeline-set', recipe: recipe.name, guardrails: g },
     prefix(`'${recipe.name}' guardrails: max ${g.max_items}/run · ${g.draft_pr ? 'draft PR' : 'PR'}.`));
   return { action: 'pipeline-set', recipe: recipe.name, guardrails: g };
+}
+
+/**
+ * Emit the Claude Code routine spec (cron + prompt) to paste into /schedule.
+ * Devcortex can't create routines itself — the routine is the clock, devcortex
+ * is the engine it drives.
+ */
+function doInstall(recipe, values) {
+  const cron = values.cron || '0 */6 * * *'; // every 6 hours
+  const routinePrompt = [
+    `Run \`devcortex pipeline run ${recipe.name}\` and follow the emitted runbook EXACTLY.`,
+    'Respect every guardrail: never exceed the per-run item cap, open DRAFT PRs only,',
+    'never merge/squash/force-push, and stop if the runbook says stop or the budget',
+    'ceiling is hit. At the end, report a short summary (processed / quarantined / PRs).'
+  ].join(' ');
+
+  const guide = [
+    `Recipe '${recipe.name}' is ${readState(recipe.name).enabled ? 'enabled' : 'DISABLED — run `devcortex pipeline enable ' + recipe.name + '` first'}.`,
+    '',
+    'To schedule it, create a Claude Code routine (via the /schedule skill) with:',
+    '',
+    `  cron:   ${cron}`,
+    `  prompt: ${routinePrompt}`,
+    '',
+    'The routine runs headless on that cadence; its session holds the MCP',
+    'connections (Sentry/Jira/Atlassian) and git, and follows the runbook.',
+    'Kill-switch: `devcortex pipeline disable ' + recipe.name + '` (or config pipelines.enabled=false).'
+  ].join('\n');
+
+  const result = { action: 'pipeline-install', recipe: recipe.name, cron, routinePrompt };
+  if (values.json) { output(result, JSON.stringify(result, null, 2)); return result; }
+  output(result, prefix(guide.split('\n').join('\n[devcortex] ')));
+  return result;
 }
 
 module.exports = { run, buildRunbook };

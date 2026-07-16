@@ -429,7 +429,7 @@ devcortex plan --force             # skip the research gate
 ## Command Reference
 
 <details open>
-<summary><strong>42 commands across 6 categories</strong></summary>
+<summary><strong>44 commands across 6 categories</strong></summary>
 
 ### Setup
 | Command | Description |
@@ -623,8 +623,19 @@ npx devcortex init
 | `execution-audit.cjs` | Post-execution quality gate |
 | `task-registry.cjs` | Atomic (O_EXCL lock) concurrency-safe task registry |
 | `ledger.cjs` | Cross-session activity ledger (`node:sqlite` / JSONL) |
+| `pipeline-recipes.cjs` / `pipeline-router.cjs` / `pipeline-sources.cjs` | Autonomous pipeline engine: recipes, cross-repo state, repo routing, source normalization |
 
-Commands declare a `handler` field in the registry and the CLI dispatches directly to the handler module — 42 commands across 6 categories. Devcortex is Claude Code-exclusive, integrating via `settings.json` hooks and shell scripts.
+Commands declare a `handler` field in the registry and the CLI dispatches directly to the handler module — 44 commands across 6 categories. Devcortex is Claude Code-exclusive, integrating via `settings.json` hooks and shell scripts.
+
+### Autonomous pipelines
+
+Devcortex is session-triggered — it can't wake itself. A **pipeline** closes that gap by pairing devcortex with a **Claude Code routine** (scheduled cloud agent) as the clock:
+
+- `devcortex pipeline run <recipe>` emits a **runbook** (never touches the network); the routine's session follows it — pulling work over MCP and running git.
+- Built-in recipes: **`sentry-triage`** (unresolved Sentry errors) and **`jira-assigned`** (Jira issues assigned to you). Each: ingest → **route every item to the repo it belongs to** → fix pipeline → **draft PR**.
+- Cross-repo by design: state lives globally under `~/.devcortex/pipelines/`; `pipeline-router` resolves each item to a local repo (explicit map, else ledger-seen repos).
+- Guardrails: off by default (`pipeline enable`), per-run item cap, **draft PRs only / never merge**, dedup so no item is reprocessed, overlap guard, and a `pipelines.enabled` master kill-switch.
+- `devcortex pipeline install <recipe> --cron "<expr>"` prints the `/schedule` routine spec to run it unattended.
 
 ### Project structure
 

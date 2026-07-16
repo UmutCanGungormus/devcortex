@@ -380,7 +380,7 @@ const COMMANDS = [
     implemented: true,
     needsState: false,
     handler: './lib/commands/pipeline.cjs',
-    args: '  list                       List built-in recipes + state\n  run <name> [--dry-run]     Emit the runbook a routine session follows\n  sync <name> --items <json> Store items pulled from the source\n  next <name> [--json]       Next unprocessed (routed) item\n  record <name> [--processed ids|--cursor v|--outcome json]\n  state <name>               Show cursor/processed/last run\n  enable|disable <name>      Toggle recipe (off by default)\n  set <name> [--max-items N] [--draft-pr true|false]'
+    args: '  list                       List built-in recipes + state\n  run <name> [--dry-run]     Emit the runbook a routine session follows\n  sync <name> --items <json> Store items pulled from the source\n  next <name> [--json]       Next unprocessed (routed) item\n  record <name> [--processed ids|--cursor v|--outcome json]\n  state <name>               Show cursor/processed/last run\n  enable|disable <name>      Toggle recipe (off by default)\n  set <name> [--max-items N] [--draft-pr true|false] [--route <json>]\n  install <name> [--cron <expr>]  Print the /schedule routine spec'
   },
 
   {

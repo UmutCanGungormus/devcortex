@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.4.0
+
+### Autonomous scheduled pipelines
+Devcortex was session-triggered (`auto` only emits a runbook; `integrations` never
+networks) — it couldn't wake itself. Pipelines close that gap while keeping the
+no-network invariant: devcortex is the recipe engine + state + guardrails, a Claude
+Code **routine** is the clock, and the routine's session is the hands (MCP + git).
+
+- **`devcortex pipeline`** — `list/run/sync/next/record/state/enable/disable/set/install`.
+  `run` emits a **runbook** the routine session follows: ingest from a source → route
+  each item to the repo it belongs to → fix pipeline → **draft PR**.
+- **Built-in recipes:** `sentry-triage` (unresolved Sentry errors) and `jira-assigned`
+  (Jira issues assigned to you). Source-agnostic engine; recipes are pure data.
+- **Cross-repo routing** (`pipeline-router.cjs`) — resolves each item to a local repo
+  via an explicit routing map, else auto-matches ledger-seen repos (exact basename,
+  then fuzzy). Unresolved items are quarantined, never silently guessed.
+- **Source normalization** (`pipeline-sources.cjs`) — Sentry + Jira payloads → a
+  compact shape with a reliable dedup id and routing field (e.g. Jira projectKey from
+  the key prefix).
+- **State is global** (`~/.devcortex/pipelines/`) so a run spans repos and dedups
+  across scheduled fires.
+- **Guardrails:** off by default (`pipeline enable`), per-run item cap, **draft PRs
+  only / never merge / never force-push**, dedup, overlap guard, and a
+  `pipelines.enabled` master kill-switch.
+- **`pipeline install <recipe> --cron`** prints the `/schedule` routine spec.
+  New `/devcortex:pipeline` skill documents the runbook the routine follows.
+
 ## 1.2.0
 
 ### Dashboard integrations (Jira / Figma)
