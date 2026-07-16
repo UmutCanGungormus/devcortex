@@ -373,6 +373,17 @@ const COMMANDS = [
     args: '  create              Create new ADR interactively\n  list [--phase <n>]   List ADRs (optionally filtered by phase)\n  search <term>        Search ADR content'
   },
   {
+    name: 'pipeline',
+    description: 'Scheduled autonomous pipelines (source → route to repo → fix → draft PR)',
+    usage: 'devcortex pipeline <list|run|sync|next|record|state|enable|disable|set> [name] [options]',
+    group: 'Tools',
+    implemented: true,
+    needsState: false,
+    handler: './lib/commands/pipeline.cjs',
+    args: '  list                       List built-in recipes + state\n  run <name> [--dry-run]     Emit the runbook a routine session follows\n  sync <name> --items <json> Store items pulled from the source\n  next <name> [--json]       Next unprocessed (routed) item\n  record <name> [--processed ids|--cursor v|--outcome json]\n  state <name>               Show cursor/processed/last run\n  enable|disable <name>      Toggle recipe (off by default)\n  set <name> [--max-items N] [--draft-pr true|false]'
+  },
+
+  {
     name: 'ledger',
     description: 'Inspect the cross-session activity ledger (tasks, agents, artifacts)',
     usage: 'devcortex ledger [--recent [N]] [--task N] [--artifacts] [--projects] [--all] [--project <path>] [--sql "SELECT ..."] [--json]',
