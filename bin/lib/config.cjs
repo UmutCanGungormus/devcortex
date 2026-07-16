@@ -7,7 +7,7 @@ const { readState, writeState, atomicWriteSync } = require('./state.cjs');
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
-const CATEGORIES = ['Workflow', 'Models', 'Enforcement', 'Monitoring', 'Complexity', 'Storm', 'ADR', 'Budget', 'Timeout', 'Dashboard', 'Integrations', 'Checkpoint', 'Memory', 'Skills', 'Ledger'];
+const CATEGORIES = ['Workflow', 'Models', 'Enforcement', 'Monitoring', 'Complexity', 'Storm', 'ADR', 'Budget', 'Timeout', 'Dashboard', 'Integrations', 'Checkpoint', 'Memory', 'Skills', 'Ledger', 'Pipelines'];
 
 const SCHEMA = {
   'mode': { type: 'enum', values: ['interactive', 'yolo', 'auto'], default: 'interactive', category: 'Workflow', description: 'Execution mode preset (sets multiple flags)' },
@@ -31,6 +31,7 @@ const SCHEMA = {
   'memory.enabled': { type: 'boolean', default: true, category: 'Memory', description: 'Inject persistent session memory (decisions/entities/patterns) into plan/execute/review prompts' },
   'skills.auto_mine': { type: 'boolean', default: false, category: 'Skills', description: 'Auto-write mined experience skills to .claude/commands (false = suggestion-only)' },
   'ledger.fts': { type: 'boolean', default: true, category: 'Ledger', description: 'Enable full-text search over the activity ledger (sqlite FTS5 when available)' },
+  'pipelines.enabled': { type: 'boolean', default: true, category: 'Pipelines', description: 'Master kill-switch for autonomous scheduled pipelines (false blocks all pipeline run)' },
   'adr.auto_create': { type: 'boolean', default: true, category: 'ADR', description: 'Auto-create ADRs for significant decisions' },
   'adr.status_lifecycle': { type: 'boolean', default: true, category: 'ADR', description: 'Enable ADR status transitions' },
   'budget.ceiling_usd': { type: 'number', default: null, min: 0, category: 'Budget', description: 'Maximum spend in USD (null = unlimited)' },

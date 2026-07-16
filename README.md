@@ -22,7 +22,7 @@
 
 **Devcortex turns Claude Code into a senior engineering team.** It orchestrates a team of specialized AI agents through a structured lifecycle — research → plan → build → review → verify — and a hard pipeline gate keeps Claude from skipping steps. You ship production-grade code, not demo-ware.
 
-`42 commands` · `13 core + 22 specialist agents` · `10 hooks` · `parallel multi-task` · `activity ledger` · `zero dependencies`
+`47 commands` · `13 core + 22 specialist agents` · `10 hooks` · `parallel multi-task` · `activity ledger` · `learning loop` · `autonomous pipelines` · `zero dependencies`
 
 ```bash
 npx devcortex init
@@ -429,7 +429,7 @@ devcortex plan --force             # skip the research gate
 ## Command Reference
 
 <details open>
-<summary><strong>42 commands across 6 categories</strong></summary>
+<summary><strong>47 commands across 6 categories</strong></summary>
 
 ### Setup
 | Command | Description |
@@ -624,8 +624,9 @@ npx devcortex init
 | `task-registry.cjs` | Atomic (O_EXCL lock) concurrency-safe task registry |
 | `ledger.cjs` | Cross-session activity ledger (`node:sqlite` / JSONL) with FTS5 full-text search (`devcortex recall`) |
 | `skill-generator.cjs` | Static stack-command scaffolding **and** experience mining (`devcortex skills mine`) from ledger activity |
+| `pipeline-recipes.cjs` / `pipeline-router.cjs` / `pipeline-sources.cjs` | Autonomous pipeline engine: recipes, cross-repo state, repo routing, source normalization |
 
-Commands declare a `handler` field in the registry and the CLI dispatches directly to the handler module — 46 commands across 6 categories. Devcortex is Claude Code-exclusive, integrating via `settings.json` hooks and shell scripts.
+Commands declare a `handler` field in the registry and the CLI dispatches directly to the handler module — 47 commands across 6 categories. Devcortex is Claude Code-exclusive, integrating via `settings.json` hooks and shell scripts.
 
 ### Learning loop
 
@@ -635,6 +636,49 @@ Devcortex accumulates knowledge across sessions instead of starting each phase c
 - **Error-pattern feedback** — recurring failures from prior phases are compiled and fed into the next phase's planning prompt.
 - **Experience-mined skills** — `devcortex skills mine` reads the activity ledger, finds recurring, mostly-successful workflows, and surfaces them as candidate slash-commands (suggestion-only by default; `skills.auto_mine` promotes them automatically on phase completion).
 - **Cross-session recall** — `devcortex recall <query>` full-text searches everything past agents did; `new-task` auto-injects a recall digest so a new task inherits relevant prior work.
+
+```bash
+# Record a durable decision / convention (agents do this automatically too)
+devcortex memory record-decision --context "auth" --decision "use JWT" --rationale "stateless API"
+devcortex memory record-pattern --pattern "controllers stay thin; logic lives in services"
+devcortex memory show                      # what the next plan/execute/review will see
+
+# Mine recurring workflows from the ledger into candidate skills
+devcortex skills mine                      # writes .devcortex/skill-candidates.md (review first)
+devcortex skills mine --write              # promote them to /stack:learned-* commands
+devcortex config set skills.auto_mine true # or let `complete` auto-mine each phase
+
+# Recall prior work across sessions (FTS over the activity ledger)
+devcortex recall "csv export"              # matches in the current project
+devcortex recall "rate limiting" --all     # across every project in the ledger
+```
+
+### Autonomous pipelines
+
+Devcortex is session-triggered — it can't wake itself. A **pipeline** closes that gap by pairing devcortex with a **Claude Code routine** (scheduled cloud agent) as the clock:
+
+- `devcortex pipeline run <recipe>` emits a **runbook** (never touches the network); the routine's session follows it — pulling work over MCP and running git.
+- Built-in recipes: **`sentry-triage`** (unresolved Sentry errors) and **`jira-assigned`** (Jira issues assigned to you). Each: ingest → **route every item to the repo it belongs to** → fix pipeline → **draft PR**.
+- Cross-repo by design: state lives globally under `~/.devcortex/pipelines/`; `pipeline-router` resolves each item to a local repo (explicit map, else ledger-seen repos).
+- Guardrails: off by default (`pipeline enable`), per-run item cap, **draft PRs only / never merge**, dedup so no item is reprocessed, overlap guard, and a `pipelines.enabled` master kill-switch.
+- `devcortex pipeline install <recipe> --cron "<expr>"` prints the `/schedule` routine spec to run it unattended.
+
+```bash
+# Example: "pull my Jira issues, find each one's repo, fix it, open a draft PR" — 5×/day
+devcortex pipeline enable jira-assigned
+devcortex pipeline set jira-assigned --route '{"DCV7":"/Users/me/code/dcv7-import","COUR":"/Users/me/code/courier-services"}'
+devcortex pipeline set jira-assigned --max-items 3          # cap work per run
+devcortex pipeline install jira-assigned --cron "0 8,11,14,17,20 * * *"
+# → paste the printed spec into /schedule to create the routine
+
+# Inspect / preview / stop
+devcortex pipeline list                                     # recipes + state
+devcortex pipeline run jira-assigned --dry-run              # see the runbook without starting a run
+devcortex pipeline state jira-assigned                      # cursor, processed, pending
+devcortex pipeline disable jira-assigned                    # kill-switch (or: config set pipelines.enabled false)
+```
+
+Each scheduled run: pulls items over MCP → `pipeline sync` → for each new item resolves its repo, runs `new-task → auto → ship --pr --draft` there, then `pipeline record`. Draft PRs only; nothing is ever merged automatically.
 
 ### Project structure
 
