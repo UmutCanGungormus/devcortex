@@ -58,6 +58,7 @@ async function run(args = [], opts = {}) {
       outcome: { type: 'string' },
       'max-items': { type: 'string' },
       'draft-pr': { type: 'string' },
+      route: { type: 'string' },
       json: { type: 'boolean', default: false }
     },
     strict: false,
@@ -177,6 +178,9 @@ function buildRunbook(recipe, g) {
     L.push(`   - \`devcortex ${cmd}\``);
   }
   L.push('d. Open a PR **only if `verify` passed**. Draft only. Never merge, never force-push.');
+  if (/^jira/.test(recipe.source.type)) {
+    L.push('   (optional) Over the Atlassian MCP: transition the issue to "In Progress" and comment the PR link.');
+  }
   L.push(`e. Record the outcome:`);
   L.push(`   \`devcortex pipeline record ${recipe.name} --processed <${recipe.dedup.key}> --outcome '{"status":"pr-opened","pr":"<url>","repo":"<path>"}'\``);
   L.push('');
@@ -198,6 +202,9 @@ function doSync(recipe, values) {
     try { items = JSON.parse(values.items); } catch { error('--items must be valid JSON array'); return { action: 'error', error: 'bad-json' }; }
   }
   if (!Array.isArray(items)) { error('--items must be a JSON array'); return { action: 'error', error: 'not-array' }; }
+  // Normalize raw MCP items so the dedup id + routing field are reliable.
+  const { normalize } = require('../pipeline-sources.cjs');
+  items = items.map(raw => normalize(recipe.source.type, raw)).filter(Boolean);
   const rec = writeItems(recipe.name, { items, query: values.query });
   output({ action: 'pipeline-sync', recipe: recipe.name, count: rec.count },
     prefix(`Synced ${rec.count} item(s) for '${recipe.name}'.`));
@@ -216,12 +223,12 @@ function doNext(recipe, values, opts) {
   }
 
   const item = pending[0];
-  // Routing is resolved by pipeline-router (Faz B); until then repo is null and
-  // the runbook quarantines unroutable items.
+  // Resolve which local repo this item belongs to. An explicit routing map
+  // (set via `pipeline set <name> --route`) wins over ledger auto-match.
   let repo = null;
   try {
     const { resolveRepo } = require('../pipeline-router.cjs');
-    repo = resolveRepo(item, recipe.route, opts) || null;
+    repo = resolveRepo(item, recipe.route, { routing: (state.overrides && state.overrides.routing) || {} }) || null;
   } catch { repo = null; }
 
   const res = { action: 'pipeline-next', recipe: recipe.name, item, repo, remaining: pending.length };
@@ -288,6 +295,10 @@ function doSet(recipe, values) {
   state.overrides = state.overrides || {};
   if (values['max-items'] != null) state.overrides.max_items = parseInt(values['max-items'], 10);
   if (values['draft-pr'] != null) state.overrides.draft_pr = values['draft-pr'] !== 'false';
+  if (values.route != null) {
+    try { state.overrides.routing = JSON.parse(values.route); }
+    catch { error('--route must be a JSON object mapping route values to repo paths'); return { action: 'error', error: 'bad-route-json' }; }
+  }
   writeState(recipe.name, state);
   const g = effectiveGuardrails(recipe, state);
   output({ action: 'pipeline-set', recipe: recipe.name, guardrails: g },
