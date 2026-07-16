@@ -615,16 +615,26 @@ npx devcortex init
 | `state-transitions.cjs` | Phase status validation with transition rules |
 | `state-md.cjs` | Human-readable `STATE.md` generation |
 | `state-defaults.cjs` | Default state creation and constants |
-| `session-memory.cjs` | Semantic memory: decisions, entities, patterns |
+| `session-memory.cjs` | Persistent semantic memory (decisions, entities, patterns), injected into plan/execute/review prompts and written back by agents via `devcortex memory` |
 | `research-scorer.cjs` / `research-gate.cjs` | Research quality scoring + depth gate |
 | `plan-scorer.cjs` | 6-dimension plan quality scoring |
 | `test-feedback.cjs` | Closed-loop test result analysis |
 | `wave-planner.cjs` | Wave-aware parallel execution planner |
 | `execution-audit.cjs` | Post-execution quality gate |
 | `task-registry.cjs` | Atomic (O_EXCL lock) concurrency-safe task registry |
-| `ledger.cjs` | Cross-session activity ledger (`node:sqlite` / JSONL) |
+| `ledger.cjs` | Cross-session activity ledger (`node:sqlite` / JSONL) with FTS5 full-text search (`devcortex recall`) |
+| `skill-generator.cjs` | Static stack-command scaffolding **and** experience mining (`devcortex skills mine`) from ledger activity |
 
-Commands declare a `handler` field in the registry and the CLI dispatches directly to the handler module — 42 commands across 6 categories. Devcortex is Claude Code-exclusive, integrating via `settings.json` hooks and shell scripts.
+Commands declare a `handler` field in the registry and the CLI dispatches directly to the handler module — 46 commands across 6 categories. Devcortex is Claude Code-exclusive, integrating via `settings.json` hooks and shell scripts.
+
+### Learning loop
+
+Devcortex accumulates knowledge across sessions instead of starting each phase cold:
+
+- **Persistent session memory** — durable decisions, entities and conventions are recorded (`devcortex memory record-*`, done automatically by the executor/reviewer agents) and injected back into future `plan`/`execute`/`review` prompts. Gated by `memory.enabled` (on by default).
+- **Error-pattern feedback** — recurring failures from prior phases are compiled and fed into the next phase's planning prompt.
+- **Experience-mined skills** — `devcortex skills mine` reads the activity ledger, finds recurring, mostly-successful workflows, and surfaces them as candidate slash-commands (suggestion-only by default; `skills.auto_mine` promotes them automatically on phase completion).
+- **Cross-session recall** — `devcortex recall <query>` full-text searches everything past agents did; `new-task` auto-injects a recall digest so a new task inherits relevant prior work.
 
 ### Project structure
 
