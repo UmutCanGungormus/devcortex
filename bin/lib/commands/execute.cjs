@@ -15,6 +15,8 @@ const { createWorktree, cleanupWorktree, mergeWorktree, isGitRepo, addWorktree }
 const { buildTestFeedbackSection } = require('../test-feedback.cjs');
 const { buildSpecialistContext } = require('../agent-router.cjs');
 const { compileErrorPatterns, buildPhaseTypeContext } = require('../error-patterns.cjs');
+const { buildMemoryContext } = require('../session-memory.cjs');
+const { memoryEnabled } = require('../memory-config.cjs');
 const { getNextWave, buildWaveInstructions, buildParallelWaveContract, readWaveStatus, writeWaveStatus } = require('../wave-planner.cjs');
 const { getPhasePlans } = require('../phase-manifest.cjs');
 const { readTaskState, writeTaskState, initTaskState, markTaskVerified, markTaskFailed, getNextPendingTask, allTasksVerified, generateSummaryContent, extractTasksDetailed } = require('../task-state.cjs');
@@ -890,6 +892,7 @@ async function run(args = [], opts = {}) {
   const totalPhases = state.phase?.total || state.phase?.phases?.length || 0;
   const phaseName = state.phase?.phases?.find(p => p.number === phaseNumber)?.name || '';
   const phaseTypeContext = buildPhaseTypeContext(phaseNumber, totalPhases, phaseName, phaseGoal);
+  const memoryContext = memoryEnabled(devcortexDir) ? buildMemoryContext(devcortexDir) : '';
 
   const fullPrompt = [
     prompt,
@@ -897,6 +900,7 @@ async function run(args = [], opts = {}) {
     phaseTypeContext ? '\n' + phaseTypeContext : '',
     specialistContext ? '\n' + specialistContext : '',
     errorHistory.summary ? '\n' + errorHistory.summary : '',
+    memoryContext ? '\n' + memoryContext : '',
     failureInstructions,
     checkpointInstructions ? '\n' + checkpointInstructions : '',
     testFeedback ? '\n' + testFeedback : '',
@@ -1048,6 +1052,7 @@ function buildPlanExecutorPrompt(plan, planContent, devcortexDir, phaseNumber, s
   const totalPhases = state.phase?.total || state.phase?.phases?.length || 0;
   const phaseName = state.phase?.phases?.find(p => p.number === phaseNumber)?.name || '';
   const phaseTypeContext = buildPhaseTypeContext(phaseNumber, totalPhases, phaseName, phaseGoal);
+  const memoryContext = memoryEnabled(devcortexDir) ? buildMemoryContext(devcortexDir) : '';
 
   const fullPrompt = [
     prompt,
@@ -1055,6 +1060,7 @@ function buildPlanExecutorPrompt(plan, planContent, devcortexDir, phaseNumber, s
     phaseTypeContext ? '\n' + phaseTypeContext : '',
     specialistContext ? '\n' + specialistContext : '',
     errorHistory.summary ? '\n' + errorHistory.summary : '',
+    memoryContext ? '\n' + memoryContext : '',
     failureInstructions,
     checkpointInstructions ? '\n' + checkpointInstructions : '',
     testFeedback ? '\n' + testFeedback : '',

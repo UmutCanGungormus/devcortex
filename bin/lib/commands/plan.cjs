@@ -13,6 +13,8 @@ const { canSpend, estimateCost, recordInvocation } = require('../cost.cjs');
 const { generateExpertise, getDetectedFramework } = require('../stack-expert.cjs');
 const { buildSpecialistContext } = require('../agent-router.cjs');
 const { compileErrorPatterns, buildPhaseTypeContext } = require('../error-patterns.cjs');
+const { buildMemoryContext } = require('../session-memory.cjs');
+const { memoryEnabled } = require('../memory-config.cjs');
 const { padPhaseNumber, isPhaseComplete } = require('../phase-utils.cjs');
 const { checkResearchGate, resolveResearchEvidence } = require('../research-gate.cjs');
 const { scorePlanSet } = require('../plan-scorer.cjs');
@@ -186,12 +188,13 @@ function generatePlannerPrompt(phase, devcortexDir) {
     stack_expertise: generateExpertise(devcortexDir, 'planner')
   });
 
-  // Inject specialist/domain, error history, and phase-type context
+  // Inject specialist/domain, error history, phase-type, and session-memory context
   const specialistCtx = buildSpecialistContext(devcortexDir, phase.goal || phase.name);
   const errorHistory = compileErrorPatterns(devcortexDir, phase.number - 1);
   const phaseTypeCtx = buildPhaseTypeContext(phase.number, phase.total || 0, phase.name, phase.goal);
+  const memoryCtx = memoryEnabled(devcortexDir) ? buildMemoryContext(devcortexDir) : '';
 
-  const extras = [specialistCtx, phaseTypeCtx, errorHistory.summary].filter(Boolean).join('\n\n');
+  const extras = [specialistCtx, phaseTypeCtx, errorHistory.summary, memoryCtx].filter(Boolean).join('\n\n');
   const fullPrompt = extras ? prompt + '\n\n' + extras : prompt;
 
   return { prompt: fullPrompt, output_dir: outputDir };

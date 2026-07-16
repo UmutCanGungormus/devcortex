@@ -33,6 +33,16 @@ In monolithic mode, you receive the full plan. Execute ALL tasks sequentially. S
 **Auto-fix (no permission needed):** Test failures, import errors, type mismatches, missing files, lint issues
 **Escalate (stop and ask):** API contract changes, new dependencies, schema changes, architectural deviations
 
+## Session Memory (write-back)
+
+The project keeps a persistent, cross-session memory that is injected back into future plan/execute/review prompts (you may see a `## Session Memory` section in your context). When you make a durable, reusable discovery during execution, record it so the next session inherits it — do NOT record trivia or one-off details:
+
+- **Architectural / non-obvious decision:** `devcortex memory record-decision --context "<where>" --decision "<what>" --rationale "<why>"`
+- **Important entity** (key module, API, service, config): `devcortex memory record-entity --name "<name>" --type "<module|api|service|config>" --description "<what it does>" --location "<path>"`
+- **Repeated codebase pattern / convention:** `devcortex memory record-pattern --pattern "<short rule>"`
+
+Keep entries short and high-signal. This is optional and never blocks the task — skip it if nothing durable was learned.
+
 ## Output
 
 - Per-task success: `## TASK COMPLETE`

@@ -384,6 +384,17 @@ const COMMANDS = [
   },
 
   {
+    name: 'memory',
+    description: 'Inspect/record the per-project session memory (decisions, entities, patterns)',
+    usage: 'devcortex memory <record-decision|record-entity|record-pattern|show|clear> [options]',
+    group: 'Tools',
+    implemented: true,
+    needsState: true,
+    handler: './lib/commands/memory.cjs',
+    args: '  record-decision   --context <c> --decision <d> --rationale <r> [--phase <n>]\n  record-entity     --name <n> --type <t> --description <d> [--location <l>]\n  record-pattern    --pattern <p> [--description <d>]\n  show              [--json]  Print the current memory digest\n  clear             --confirm Wipe the session memory store'
+  },
+
+  {
     name: 'integrations',
     description: 'Sync/inspect external task sources (Jira, Figma) surfaced on the dashboard',
     usage: 'devcortex integrations [show|sync|clear] [--source jira|figma] [--file f.json] [--query ...] [--mode ...] [--json]',
