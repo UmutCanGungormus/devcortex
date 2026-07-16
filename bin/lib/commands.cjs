@@ -384,6 +384,17 @@ const COMMANDS = [
   },
 
   {
+    name: 'skills',
+    description: 'Mine recurring workflows from the activity ledger into candidate skills',
+    usage: 'devcortex skills mine [--write] [--min <n>] [--json]',
+    group: 'Tools',
+    implemented: true,
+    needsState: true,
+    handler: './lib/commands/skills.cjs',
+    args: '  mine        Mine recurring workflows from ledger activity\n  --write     Promote candidates to /stack:learned-* commands (else suggestion-only)\n  --min <n>   Min occurrences to qualify (default 3)\n  --json      Machine-readable output'
+  },
+
+  {
     name: 'memory',
     description: 'Inspect/record the per-project session memory (decisions, entities, patterns)',
     usage: 'devcortex memory <record-decision|record-entity|record-pattern|show|clear> [options]',

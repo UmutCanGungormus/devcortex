@@ -3,6 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { STACK_PATTERNS } = require('./stack-expert.cjs');
+const { openLedger } = require('./ledger.cjs');
+const { compileErrorPatterns } = require('./error-patterns.cjs');
 
 /**
  * Stack command definitions per framework.
@@ -547,4 +549,167 @@ Command: ${scriptCmd}
   return result;
 }
 
-module.exports = { generateStackCommands, generateGenericCommands, buildCommandMarkdown, STACK_COMMANDS };
+// ===========================================================================
+// Experience mining — learn skills from what actually happened, not templates.
+//
+// generateStackCommands() (above) scaffolds commands from a STATIC per-framework
+// table. This layer instead reads the activity LEDGER (what subagents actually
+// did) plus the error-pattern history, and surfaces recurring, mostly-successful
+// workflows as candidate skills. Defaults to suggestion-only output; auto-write
+// is opt-in (skills.auto_mine).
+// ===========================================================================
+
+const SUCCESS_RE = /\b(ok|pass|passed|complete|completed|verified|success|done|merged)\b/i;
+const FAILURE_RE = /\b(fail|failed|error|blocked|abort|aborted)\b/i;
+
+/**
+ * Classify a free-form ledger status string.
+ * @param {string} status
+ * @returns {'ok'|'fail'|'unknown'}
+ */
+function classifyStatus(status) {
+  const s = String(status || '').toLowerCase();
+  if (FAILURE_RE.test(s)) return 'fail';
+  if (SUCCESS_RE.test(s)) return 'ok';
+  return 'unknown';
+}
+
+/**
+ * Slugify a step/action label into a safe command filename.
+ * @param {string} s
+ * @returns {string}
+ */
+function slugifySkill(s) {
+  return String(s || '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40) || 'workflow';
+}
+
+/**
+ * Mine recurring, mostly-successful workflows from the activity ledger.
+ * Groups activity rows by their `step` (falling back to `action`), then keeps
+ * groups that recur often enough and succeed often enough to be worth codifying.
+ *
+ * @param {string} devcortexDir - Path to .devcortex/
+ * @param {object} [opts] - { projectPath, framework, minOccurrences, minSuccessRate, scan }
+ * @returns {{ candidates: object[], framework: string|null, errorNote: string, scanned: number }}
+ */
+function mineSkillsFromExperience(devcortexDir, opts = {}) {
+  const minOccurrences = opts.minOccurrences || 3;
+  const minSuccessRate = opts.minSuccessRate ?? 0.6;
+  const projectPath = opts.projectPath || path.dirname(devcortexDir);
+  const framework = opts.framework || null;
+
+  let rows = [];
+  try {
+    const ledger = openLedger();
+    rows = ledger.recent(projectPath, opts.scan || 1000) || [];
+    ledger.close();
+  } catch { rows = []; }
+
+  const tally = new Map();
+  for (const r of rows) {
+    const key = String(r.step || r.action || '').trim();
+    if (!key) continue;
+    const t = tally.get(key) || { key, total: 0, ok: 0, fail: 0, actions: new Map(), files: new Map(), agents: new Set() };
+    t.total++;
+    const cls = classifyStatus(r.status);
+    if (cls === 'ok') t.ok++; else if (cls === 'fail') t.fail++;
+    if (r.action && r.action !== key) t.actions.set(r.action, (t.actions.get(r.action) || 0) + 1);
+    for (const f of (Array.isArray(r.files) ? r.files : [])) t.files.set(f, (t.files.get(f) || 0) + 1);
+    if (r.agent) t.agents.add(r.agent);
+    tally.set(key, t);
+  }
+
+  const candidates = [];
+  for (const t of tally.values()) {
+    if (t.total < minOccurrences) continue;
+    const rated = t.ok + t.fail;
+    const successRate = rated > 0 ? t.ok / rated : 1;
+    if (successRate < minSuccessRate) continue;
+    const topActions = [...t.actions.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([a]) => a);
+    const topFiles = [...t.files.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([f]) => f);
+    candidates.push({
+      name: slugifySkill(t.key),
+      title: t.key,
+      occurrences: t.total,
+      successRate: Math.round(successRate * 100),
+      agents: [...t.agents],
+      steps: topActions.length ? topActions : [t.key],
+      files: topFiles
+    });
+  }
+  candidates.sort((a, b) => b.occurrences - a.occurrences || b.successRate - a.successRate);
+
+  let errorNote = '';
+  try {
+    const ep = compileErrorPatterns(devcortexDir);
+    if (ep && Array.isArray(ep.topIssues) && ep.topIssues.length) {
+      errorNote = ep.topIssues.slice(0, 5).join('; ');
+    }
+  } catch { /* error history is optional */ }
+
+  return { candidates, framework, errorNote, scanned: rows.length };
+}
+
+/**
+ * Render mined candidates as a human-reviewable markdown digest (suggestion mode).
+ * @param {object} mineResult - output of mineSkillsFromExperience()
+ * @returns {string}
+ */
+function renderSkillCandidatesDoc(mineResult) {
+  const lines = ['# Mined Skill Candidates', ''];
+  lines.push(`_Derived from ${mineResult.scanned} ledger activity rows. Suggestion-only — review before promoting to /stack commands (or enable skills.auto_mine)._`, '');
+  if (mineResult.errorNote) lines.push(`**Recurring pitfalls to watch:** ${mineResult.errorNote}`, '');
+  if (!mineResult.candidates.length) {
+    lines.push('_No recurring successful workflows found yet. Mining needs repetition — keep working._');
+    return lines.join('\n') + '\n';
+  }
+  for (const c of mineResult.candidates) {
+    lines.push(`## ${c.title}`);
+    lines.push(`- Occurrences: ${c.occurrences} (${c.successRate}% success)`);
+    if (c.agents.length) lines.push(`- Agents: ${c.agents.join(', ')}`);
+    if (c.files.length) lines.push(`- Files often touched: ${c.files.join(', ')}`);
+    lines.push('- Steps:');
+    c.steps.forEach((s, i) => lines.push(`  ${i + 1}. ${s}`));
+    lines.push('');
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Write mined candidates as real slash-commands under .claude/commands/learned/.
+ * Only used when skills.auto_mine is enabled.
+ * @param {string} cwd - Project root
+ * @param {object} mineResult - output of mineSkillsFromExperience()
+ * @returns {{ generated: string[] }}
+ */
+function writeMinedSkills(cwd, mineResult) {
+  const result = { generated: [] };
+  if (!mineResult.candidates.length) return result;
+  const dir = path.join(cwd, '.claude', 'commands', 'learned');
+  try { fs.mkdirSync(dir, { recursive: true }); } catch { return result; }
+  for (const c of mineResult.candidates) {
+    const bodyParts = [`Mined from ${c.occurrences} recorded runs (${c.successRate}% success).`];
+    if (mineResult.errorNote) bodyParts.push(`Watch out for: ${mineResult.errorNote}`);
+    const content = buildCommandMarkdown(
+      `learned-${c.name}`,
+      `Learned workflow: ${c.title}`,
+      mineResult.framework || 'generic',
+      bodyParts.join(' '),
+      c.steps
+    );
+    const filePath = path.join(dir, `${c.name}.md`);
+    try {
+      fs.writeFileSync(filePath, content, 'utf8');
+      result.generated.push(`stack:learned-${c.name}`);
+    } catch { /* non-fatal */ }
+  }
+  return result;
+}
+
+module.exports = {
+  generateStackCommands, generateGenericCommands, buildCommandMarkdown, STACK_COMMANDS,
+  mineSkillsFromExperience, renderSkillCandidatesDoc, writeMinedSkills, classifyStatus, slugifySkill
+};
