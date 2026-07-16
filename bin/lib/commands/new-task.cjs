@@ -210,6 +210,21 @@ function handleNewTask(devcortexDir, state, description, options) {
   const firstStep = mode === 'light' ? 'research' : 'discuss';
   const steps = buildStepInstructions(taskNum, slug, taskDir, devcortexDir, mode, options.research, description, worktree);
 
+  // Cross-session recall: surface prior ledger work relevant to this task so the
+  // agent starts with context instead of a blank slate. Best-effort, never fatal.
+  let recallDigest = '';
+  try {
+    const { getConfig } = require('../config.cjs');
+    if (getConfig(devcortexDir, 'ledger.fts') !== false) {
+      const { renderRecall } = require('./recall.cjs');
+      const rl = openLedger();
+      const rows = rl.search(description, { projectPath: path.dirname(devcortexDir), limit: 6 })
+        .filter(r => r.task !== taskNum);
+      rl.close();
+      recallDigest = renderRecall(description, rows.slice(0, 5));
+    }
+  } catch { /* recall is best-effort */ }
+
   const humanLines = [
     prefix(`Task #${taskNum} created: ${description}`),
     prefix(`Mode: ${mode}${isParallel ? ' + parallel (isolated worktree)' : ''} + research`),
@@ -220,6 +235,7 @@ function handleNewTask(devcortexDir, state, description, options) {
     prefix(`Pipeline: ${mode === 'light' ? 'research -> plan -> execute -> review -> complete' : 'discuss -> research -> plan -> execute -> review -> verify -> complete'}`),
     isParallel ? prefix('Parallel: run this task\'s pipeline as a background Task; merge with --merge ' + taskNum + ' when done.') : '',
     '',
+    recallDigest ? '\n' + recallDigest + '\n' : '',
     prefix(`Next step: ${firstStep}`),
     '',
     steps[firstStep]
@@ -227,7 +243,8 @@ function handleNewTask(devcortexDir, state, description, options) {
 
   const result = {
     action: 'task-created', task: taskMeta, nextStep: firstStep,
-    taskDir, worktree, steps, instructions: steps[firstStep]
+    taskDir, worktree, steps, instructions: steps[firstStep],
+    recall: recallDigest || undefined
   };
   output(result, humanLines);
   return result;

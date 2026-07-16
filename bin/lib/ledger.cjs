@@ -65,6 +65,19 @@ function projectKey(p) {
   try { return fs.realpathSync(p); } catch { return path.resolve(p || process.cwd()); }
 }
 
+/**
+ * Turn a free-form user query into a safe FTS5 MATCH expression: each token is
+ * double-quoted (so punctuation can't inject FTS syntax) and given a prefix `*`
+ * so partial words match. Tokens are implicitly AND-ed.
+ * @param {string} q
+ * @returns {string}
+ */
+function ftsMatchExpr(q) {
+  const tokens = String(q).toLowerCase().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return '""';
+  return tokens.map(t => `"${t.replace(/"/g, '')}"*`).join(' ');
+}
+
 // ---------------------------------------------------------------------------
 // SQLite backend
 // ---------------------------------------------------------------------------
@@ -115,6 +128,28 @@ class SqliteLedger {
     `);
     this.db.prepare('INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)')
       .run('schema_version', String(SCHEMA_VERSION));
+    this._setupFts();
+  }
+
+  // Full-text index over the human-readable activity columns. FTS5 may not be
+  // compiled into the bundled SQLite; if the DDL throws we set hasFts=false and
+  // search() transparently falls back to LIKE. External-content table + insert
+  // trigger keep the index in sync going forward; a one-time rebuild backfills
+  // rows that predate the index.
+  _setupFts() {
+    this.hasFts = false;
+    try {
+      this.db.exec(`CREATE VIRTUAL TABLE IF NOT EXISTS activity_fts USING fts5(
+        summary, action, step, content='activity', content_rowid='id');`);
+      this.db.exec(`CREATE TRIGGER IF NOT EXISTS activity_fts_ai AFTER INSERT ON activity BEGIN
+        INSERT INTO activity_fts(rowid, summary, action, step)
+        VALUES (new.id, new.summary, new.action, new.step);
+      END;`);
+      const aCount = this.db.prepare('SELECT COUNT(*) AS n FROM activity').get().n;
+      const fCount = this.db.prepare('SELECT COUNT(*) AS n FROM activity_fts').get().n;
+      if (fCount !== aCount) this.db.exec(`INSERT INTO activity_fts(activity_fts) VALUES('rebuild');`);
+      this.hasFts = true;
+    } catch { this.hasFts = false; }
   }
 
   record(e) {
@@ -160,6 +195,36 @@ class SqliteLedger {
     const rows = projectPath
       ? this.db.prepare(`SELECT * FROM activity WHERE project = ? ORDER BY id DESC LIMIT ?`).all(projectKey(projectPath), lim)
       : this.db.prepare(`SELECT * FROM activity ORDER BY id DESC LIMIT ?`).all(lim);
+    return rows.map(rowToEvent);
+  }
+
+  search(query, opts = {}) {
+    const q = String(query || '').trim();
+    if (!q) return [];
+    const lim = Math.max(1, Math.min(200, (opts.limit | 0) || 20));
+    const key = opts.projectPath ? projectKey(opts.projectPath) : null;
+
+    if (this.hasFts && opts.fts !== false) {
+      try {
+        const sql = key
+          ? `SELECT a.* FROM activity_fts f JOIN activity a ON a.id = f.rowid
+             WHERE activity_fts MATCH ? AND a.project = ? ORDER BY a.id DESC LIMIT ?`
+          : `SELECT a.* FROM activity_fts f JOIN activity a ON a.id = f.rowid
+             WHERE activity_fts MATCH ? ORDER BY a.id DESC LIMIT ?`;
+        const m = ftsMatchExpr(q);
+        const rows = key ? this.db.prepare(sql).all(m, key, lim) : this.db.prepare(sql).all(m, lim);
+        return rows.map(rowToEvent);
+      } catch { /* fall through to LIKE */ }
+    }
+
+    const like = '%' + q.replace(/[%_\\]/g, m => '\\' + m) + '%';
+    const cond = `(summary LIKE ? ESCAPE '\\' OR action LIKE ? ESCAPE '\\' OR step LIKE ? ESCAPE '\\')`;
+    const sql = key
+      ? `SELECT * FROM activity WHERE project = ? AND ${cond} ORDER BY id DESC LIMIT ?`
+      : `SELECT * FROM activity WHERE ${cond} ORDER BY id DESC LIMIT ?`;
+    const rows = key
+      ? this.db.prepare(sql).all(key, like, like, like, lim)
+      : this.db.prepare(sql).all(like, like, like, lim);
     return rows.map(rowToEvent);
   }
 
@@ -257,6 +322,20 @@ class JsonlLedger {
     const key = projectPath ? projectKey(projectPath) : null;
     const rows = this._scan(this.activityPath, r => !key || r.project === key).map(rowToEvent);
     return rows.slice(-Math.max(1, Math.min(500, (limit | 0) || 20))).reverse();
+  }
+
+  search(query, opts = {}) {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return [];
+    const lim = Math.max(1, Math.min(200, (opts.limit | 0) || 20));
+    const key = opts.projectPath ? projectKey(opts.projectPath) : null;
+    const terms = q.split(/\s+/).filter(Boolean);
+    const rows = this._scan(this.activityPath, r => {
+      if (key && r.project !== key) return false;
+      const hay = `${r.summary || ''} ${r.action || ''} ${r.step || ''}`.toLowerCase();
+      return terms.every(t => hay.includes(t));
+    }).map(rowToEvent);
+    return rows.slice(-lim).reverse();
   }
 
   projects() {

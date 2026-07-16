@@ -384,6 +384,17 @@ const COMMANDS = [
   },
 
   {
+    name: 'recall',
+    description: 'Cross-session recall: full-text search the activity ledger for prior work',
+    usage: 'devcortex recall <query> [--all] [--limit N] [--project <path>] [--json]',
+    group: 'Tools',
+    implemented: true,
+    needsState: false,
+    handler: './lib/commands/recall.cjs',
+    args: '  <query>          Text to search across activity summaries/actions/steps\n  --all            Search across all projects (default: current project)\n  --limit <n>      Max matches (default 20)\n  --project <path> Scope to a specific project path\n  --json           Machine-readable output'
+  },
+
+  {
     name: 'skills',
     description: 'Mine recurring workflows from the activity ledger into candidate skills',
     usage: 'devcortex skills mine [--write] [--min <n>] [--json]',
