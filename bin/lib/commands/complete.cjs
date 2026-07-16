@@ -189,11 +189,28 @@ function handlePhaseComplete(args, phaseIdx, devcortexDir, state) {
     error(`Warning: Could not update roadmap: ${e.message}`);
   }
 
+  // Autonomous skill mining on phase completion — opt-in via skills.auto_mine.
+  // Non-fatal: mining is an optimization, never blocks completion.
+  let minedNote = '';
+  try {
+    const { getConfig } = require('../config.cjs');
+    if (getConfig(devcortexDir, 'skills.auto_mine') === true) {
+      const { getDetectedFramework } = require('../stack-expert.cjs');
+      const { mineSkillsFromExperience, writeMinedSkills } = require('../skill-generator.cjs');
+      const mineResult = mineSkillsFromExperience(devcortexDir, {
+        projectPath: devcortexDir.replace(/[/\\]\.devcortex$/, ''),
+        framework: getDetectedFramework(devcortexDir)
+      });
+      const written = writeMinedSkills(devcortexDir.replace(/[/\\]\.devcortex$/, ''), mineResult);
+      if (written.generated.length) minedNote = ` [Learned ${written.generated.length} skill(s)]`;
+    }
+  } catch { /* mining is best-effort */ }
+
   const nextActionCmd = hasNextPhase ? '/devcortex:discuss' : '/devcortex:complete';
   const auditNote = execAudit.score < 100 ? ` [Audit: ${execAudit.score}/100 ${execAudit.grade}]` : '';
   const msg = hasNextPhase
-    ? `Phase ${phaseNumber} complete.${auditNote} Next: Phase ${nextPhase}. Run ${nextActionCmd} to continue.`
-    : `Phase ${phaseNumber} complete.${auditNote} All phases done! Run /devcortex:complete for milestone completion.`;
+    ? `Phase ${phaseNumber} complete.${auditNote}${minedNote} Next: Phase ${nextPhase}. Run ${nextActionCmd} to continue.`
+    : `Phase ${phaseNumber} complete.${auditNote}${minedNote} All phases done! Run /devcortex:complete for milestone completion.`;
   output({ action: 'phase-complete', phase: phaseNumber, nextPhase: hasNextPhase ? nextPhase : null, nextAction: nextActionCmd, executionAudit: execAudit }, `[devcortex] ${msg}`);
   return { action: 'phase-complete', phase: phaseNumber, nextPhase: hasNextPhase ? nextPhase : null, nextAction: nextActionCmd, executionAudit: execAudit };
 }

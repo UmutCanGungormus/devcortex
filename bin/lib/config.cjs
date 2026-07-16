@@ -7,7 +7,7 @@ const { readState, writeState, atomicWriteSync } = require('./state.cjs');
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
-const CATEGORIES = ['Workflow', 'Models', 'Enforcement', 'Monitoring', 'Complexity', 'Storm', 'ADR', 'Budget', 'Timeout', 'Dashboard', 'Integrations', 'Checkpoint'];
+const CATEGORIES = ['Workflow', 'Models', 'Enforcement', 'Monitoring', 'Complexity', 'Storm', 'ADR', 'Budget', 'Timeout', 'Dashboard', 'Integrations', 'Checkpoint', 'Memory', 'Skills', 'Ledger'];
 
 const SCHEMA = {
   'mode': { type: 'enum', values: ['interactive', 'yolo', 'auto'], default: 'interactive', category: 'Workflow', description: 'Execution mode preset (sets multiple flags)' },
@@ -28,6 +28,9 @@ const SCHEMA = {
   'complexity.default_budget': { type: 'number', default: 60, min: 20, max: 100, category: 'Complexity', description: 'Default complexity budget score' },
   'storm.port': { type: 'number', default: 3456, min: 1024, max: 65535, category: 'Storm', description: 'Brainstorm server port', local: true },
   'storm.auto_open': { type: 'boolean', default: true, category: 'Storm', description: 'Auto-open browser on storm start', local: true },
+  'memory.enabled': { type: 'boolean', default: true, category: 'Memory', description: 'Inject persistent session memory (decisions/entities/patterns) into plan/execute/review prompts' },
+  'skills.auto_mine': { type: 'boolean', default: false, category: 'Skills', description: 'Auto-write mined experience skills to .claude/commands (false = suggestion-only)' },
+  'ledger.fts': { type: 'boolean', default: true, category: 'Ledger', description: 'Enable full-text search over the activity ledger (sqlite FTS5 when available)' },
   'adr.auto_create': { type: 'boolean', default: true, category: 'ADR', description: 'Auto-create ADRs for significant decisions' },
   'adr.status_lifecycle': { type: 'boolean', default: true, category: 'ADR', description: 'Enable ADR status transitions' },
   'budget.ceiling_usd': { type: 'number', default: null, min: 0, category: 'Budget', description: 'Maximum spend in USD (null = unlimited)' },

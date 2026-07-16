@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.3.0
+
+### Learning loop (Hermes-style closed loop)
+Devcortex now accumulates knowledge across sessions instead of re-deriving it each phase.
+
+- **Session memory wired in.** `session-memory.cjs` (decisions / entities / patterns)
+  was fully written but dead — only referenced in the README. It is now injected into
+  `plan` / `execute` / `review` prompts (mirroring the error-pattern feedback path) and
+  written back by the executor/reviewer agents via a new `devcortex memory` command
+  (`record-decision|record-entity|record-pattern|show|clear`). Gated by `memory.enabled`
+  (default on; only an explicit `false` disables).
+- **Experience-mined skills.** New `devcortex skills mine` reads the activity ledger +
+  error history and surfaces recurring, mostly-successful workflows (≥3 occurrences, ≥60%
+  success) as candidate skills. Suggestion-only by default (`.devcortex/skill-candidates.md`);
+  `--write` (or `skills.auto_mine`) promotes them to `/stack:learned-*` commands, and
+  `complete` auto-mines on phase completion when `skills.auto_mine` is on.
+- **Ledger full-text search + recall.** `ledger.search()` on both backends — sqlite uses an
+  FTS5 external-content table + insert trigger (idempotent setup, one-time rebuild backfill),
+  falling back to `LIKE` when FTS5 is unavailable; JSONL uses a bounded substring scan.
+  New `devcortex recall <query>` prints a digest of matching prior work, and `new-task`
+  auto-injects a recall digest so a fresh task inherits relevant prior context.
+- **Config:** new `memory.enabled`, `skills.auto_mine`, `ledger.fts` keys (+ Memory / Skills /
+  Ledger categories). Zero new runtime dependencies (`node:sqlite` + `fs`).
+
 ## 1.2.0
 
 ### Dashboard integrations (Jira / Figma)

@@ -12,6 +12,8 @@ const { recordInvocation, estimateTokens, canSpend } = require('../cost.cjs');
 const { padPhaseNumber } = require('../phase-utils.cjs');
 const { buildSpecialistContext } = require('../agent-router.cjs');
 const { compileErrorPatterns } = require('../error-patterns.cjs');
+const { buildMemoryContext } = require('../session-memory.cjs');
+const { memoryEnabled } = require('../memory-config.cjs');
 
 
 /**
@@ -452,7 +454,8 @@ async function run(args = [], opts = {}) {
   const phaseName = state.phase?.phases?.find(p => p.number === phaseNumber)?.name || '';
   const specialistCtx = buildSpecialistContext(devcortexDir, phaseName);
   const errorHistory = compileErrorPatterns(devcortexDir, phaseNumber - 1);
-  const extras = [specialistCtx, errorHistory.summary].filter(Boolean).join('\n\n');
+  const memoryCtx = memoryEnabled(devcortexDir) ? buildMemoryContext(devcortexDir) : '';
+  const extras = [specialistCtx, errorHistory.summary, memoryCtx].filter(Boolean).join('\n\n');
   const prompt = extras ? basePrompt + '\n\n' + extras : basePrompt;
 
   // Get reviewer agent metadata

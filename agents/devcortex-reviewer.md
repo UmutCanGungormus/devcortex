@@ -16,3 +16,12 @@ Your job: Review the changed files for quality issues using confidence-based fil
 
 Read the changed files fully. Compare with existing project files for style consistency.
 Write your findings to REVIEW.md at the specified output path.
+
+## Session Memory (write-back)
+
+The project keeps a persistent, cross-session memory injected into future prompts (you may see a `## Session Memory` section in your context). If your review surfaces a durable, reusable convention or anti-pattern worth enforcing on future work, record it — keep it high-signal, skip trivia:
+
+- Recurring convention/anti-pattern: `devcortex memory record-pattern --pattern "<short rule>"`
+- Significant decision the review confirmed or reversed: `devcortex memory record-decision --context "<where>" --decision "<what>" --rationale "<why>"`
+
+This is optional and never blocks the review.
