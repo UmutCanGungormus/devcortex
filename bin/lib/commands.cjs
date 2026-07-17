@@ -373,6 +373,17 @@ const COMMANDS = [
     args: '  create              Create new ADR interactively\n  list [--phase <n>]   List ADRs (optionally filtered by phase)\n  search <term>        Search ADR content'
   },
   {
+    name: 'brain',
+    description: 'Render devcortex knowledge into an Obsidian-compatible vault (memory/ADRs/phases)',
+    usage: 'devcortex brain <sync|path|open> [--set <path>] [--json]',
+    group: 'Tools',
+    implemented: true,
+    needsState: false,
+    handler: './lib/commands/brain.cjs',
+    args: '  sync              Export this project\'s memory/ADRs/phases into the vault\n  path [--set <p>]  Show or set the vault path (config brain.vault_path)\n  open              Print the vault path to open in Obsidian'
+  },
+
+  {
     name: 'pipeline',
     description: 'Scheduled autonomous pipelines (source → route to repo → fix → draft PR)',
     usage: 'devcortex pipeline <list|run|sync|next|record|state|enable|disable|set> [name] [options]',
