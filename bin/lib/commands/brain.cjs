@@ -14,11 +14,12 @@ const { vaultPath, slugify, wikilink, writeNote, buildMoc } = require('../brain.
 // vault folder in Obsidian to see the graph/backlinks. Zero-dependency: only fs.
 
 const USAGE = [
-  'Usage: devcortex brain <sync|path|open> [options]',
+  'Usage: devcortex brain <sync|journal|path|open> [options]',
   '',
-  '  sync              Export this project\'s memory/ADRs/phases into the vault',
-  '  path [--set <p>]  Show or set the vault path (config brain.vault_path)',
-  '  open              Print the vault path to open in Obsidian'
+  '  sync                 Export this project\'s memory/ADRs/phases into the vault',
+  '  journal [--weekly]   Write a dated dev-journal note from the ledger + git',
+  '  path [--set <p>]     Show or set the vault path (config brain.vault_path)',
+  '  open                 Print the vault path to open in Obsidian'
 ].join('\n');
 
 async function run(args = [], opts = {}) {
@@ -31,12 +32,18 @@ async function run(args = [], opts = {}) {
 
   const { values } = parseArgs({
     args: args.slice(1),
-    options: { set: { type: 'string' }, json: { type: 'boolean', default: false } },
+    options: {
+      set: { type: 'string' },
+      weekly: { type: 'boolean', default: false },
+      date: { type: 'string' },
+      json: { type: 'boolean', default: false }
+    },
     strict: false, allowPositionals: true
   });
 
   switch (sub) {
     case 'sync': return doSync(devcortexDir, values);
+    case 'journal': return doJournal(devcortexDir, values);
     case 'path': return doPath(devcortexDir, values);
     case 'open': return doOpen(devcortexDir, values);
     default:
@@ -184,6 +191,91 @@ function rebuildHome(vault, now) {
     body: ['# devcortex brain', '', '_Engineering knowledge across all projects, synced by devcortex._', '',
       buildMoc({ Projects: links })].join('\n')
   });
+}
+
+function doJournal(devcortexDir, values) {
+  const state = readState(devcortexDir);
+  if (!state || !state.project || !state.project.name) {
+    error('No initialized project here. Run this inside a devcortex project.');
+    return { action: 'error', error: 'no-project' };
+  }
+  const projName = state.project.name;
+  const proj = slugify(projName);
+  const vault = vaultPath(devcortexDir);
+  const projectRoot = path.dirname(devcortexDir);
+  const day = (values.date && /^\d{4}-\d{2}-\d{2}$/.test(values.date))
+    ? values.date : new Date().toISOString().slice(0, 10);
+  const weekly = !!values.weekly;
+  // Weekly = the 7-day window ending on `day`.
+  const since = weekly ? isoMinusDays(day, 6) : day;
+
+  // Ledger activity in range for this project.
+  let events = [];
+  try {
+    const { openLedger } = require('../ledger.cjs');
+    const l = openLedger();
+    events = (l.recent(projectRoot, 500) || []).filter(e => {
+      const d = (e.ts || '').slice(0, 10);
+      return d >= since && d <= day;
+    });
+    l.close();
+  } catch { /* ledger optional */ }
+
+  // Git commits in range.
+  const commits = gitCommits(projectRoot, since, day);
+
+  const decisions = events.filter(e => /decision|adr/i.test(`${e.step} ${e.action}`));
+  const failures = events.filter(e => /fail|error/i.test(String(e.status)));
+  const steps = events.filter(e => e.step).map(e => `${(e.ts || '').slice(11, 16)} ${e.agent || ''} · ${e.step}${e.action ? ' — ' + e.action : ''}`.trim());
+
+  const title = weekly ? `${projName} — Week ending ${day}` : `${projName} — ${day}`;
+  const body = [
+    `# ${title}`, '',
+    `Project: ${wikilink(proj, projName)}`, '',
+    section('Commits', commits.map(c => `- \`${c.hash}\` ${c.subject}`)),
+    section('Activity', steps.map(s => `- ${s}`)),
+    section('Decisions / ADRs', decisions.map(e => `- ${e.summary || e.action || e.step}`)),
+    section('Open failures', failures.map(e => `- ${e.step || e.action}: ${e.summary || ''}`.trim()))
+  ].filter(Boolean).join('\n');
+
+  const rel = weekly
+    ? `Journal/${proj}-week-${day}.md`
+    : `Journal/${proj}-${day}.md`;
+  const r = writeNote(vault, rel, {
+    frontmatter: { type: weekly ? 'weekly' : 'daily', project: proj, date: day, tags: [weekly ? 'devcortex/weekly' : 'devcortex/daily'] },
+    body
+  });
+
+  const result = { action: 'brain-journal', project: proj, date: day, weekly, vault, path: r.path,
+    commits: commits.length, activity: events.length, written: r.written };
+  if (values.json) { output(result, JSON.stringify(result, null, 2)); return result; }
+  if (!r.written) { error(`Refused to overwrite an unmanaged note at ${r.path}`); return { ...result, action: 'error', error: 'unmanaged' }; }
+  output(result, prefix(
+    `Journal ${weekly ? '(weekly) ' : ''}for ${day}: ${commits.length} commit(s), ${events.length} ledger event(s) → ${r.path}`));
+  return result;
+}
+
+function section(heading, lines) {
+  return lines && lines.length ? `## ${heading}\n\n${lines.join('\n')}\n` : '';
+}
+
+function isoMinusDays(iso, n) {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+}
+
+function gitCommits(projectRoot, since, until) {
+  try {
+    const { execFileSync } = require('node:child_process');
+    const out = execFileSync('git', ['-C', projectRoot, 'log',
+      `--since=${since} 00:00`, `--until=${until} 23:59:59`, '--pretty=format:%h\t%s'],
+      { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+    return out.split('\n').filter(Boolean).map(line => {
+      const [hash, ...rest] = line.split('\t');
+      return { hash, subject: rest.join('\t') };
+    });
+  } catch { return []; }
 }
 
 function doPath(devcortexDir, values) {

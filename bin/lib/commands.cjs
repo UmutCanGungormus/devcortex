@@ -380,7 +380,7 @@ const COMMANDS = [
     implemented: true,
     needsState: false,
     handler: './lib/commands/brain.cjs',
-    args: '  sync              Export this project\'s memory/ADRs/phases into the vault\n  path [--set <p>]  Show or set the vault path (config brain.vault_path)\n  open              Print the vault path to open in Obsidian'
+    args: '  sync                 Export this project\'s memory/ADRs/phases into the vault\n  journal [--weekly]   Write a dated dev-journal note from the ledger + git\n  path [--set <p>]     Show or set the vault path (config brain.vault_path)\n  open                 Print the vault path to open in Obsidian'
   },
 
   {

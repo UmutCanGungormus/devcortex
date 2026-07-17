@@ -22,7 +22,7 @@
 
 **Devcortex turns Claude Code into a senior engineering team.** It orchestrates a team of specialized AI agents through a structured lifecycle — research → plan → build → review → verify — and a hard pipeline gate keeps Claude from skipping steps. You ship production-grade code, not demo-ware.
 
-`47 commands` · `13 core + 22 specialist agents` · `10 hooks` · `parallel multi-task` · `activity ledger` · `learning loop` · `autonomous pipelines` · `zero dependencies`
+`48 commands` · `13 core + 22 specialist agents` · `10 hooks` · `parallel multi-task` · `activity ledger` · `learning loop` · `autonomous pipelines` · `Obsidian second brain` · `zero dependencies`
 
 ```bash
 npx devcortex init
@@ -429,7 +429,7 @@ devcortex plan --force             # skip the research gate
 ## Command Reference
 
 <details open>
-<summary><strong>47 commands across 6 categories</strong></summary>
+<summary><strong>48 commands across 6 categories</strong></summary>
 
 ### Setup
 | Command | Description |
@@ -625,8 +625,9 @@ npx devcortex init
 | `ledger.cjs` | Cross-session activity ledger (`node:sqlite` / JSONL) with FTS5 full-text search (`devcortex recall`) |
 | `skill-generator.cjs` | Static stack-command scaffolding **and** experience mining (`devcortex skills mine`) from ledger activity |
 | `pipeline-recipes.cjs` / `pipeline-router.cjs` / `pipeline-sources.cjs` | Autonomous pipeline engine: recipes, cross-repo state, repo routing, source normalization |
+| `brain.cjs` | Obsidian-compatible knowledge vault export (memory/ADRs/phases → linked notes) |
 
-Commands declare a `handler` field in the registry and the CLI dispatches directly to the handler module — 47 commands across 6 categories. Devcortex is Claude Code-exclusive, integrating via `settings.json` hooks and shell scripts.
+Commands declare a `handler` field in the registry and the CLI dispatches directly to the handler module — 48 commands across 6 categories. Devcortex is Claude Code-exclusive, integrating via `settings.json` hooks and shell scripts.
 
 ### Learning loop
 
@@ -679,6 +680,24 @@ devcortex pipeline disable jira-assigned                    # kill-switch (or: c
 ```
 
 Each scheduled run: pulls items over MCP → `pipeline sync` → for each new item resolves its repo, runs `new-task → auto → ship --pr --draft` there, then `pipeline record`. Draft PRs only; nothing is ever merged automatically.
+
+### Second brain (Obsidian)
+
+Devcortex renders its accumulated knowledge — session-memory decisions/entities/patterns, ADRs, phases — into an **Obsidian-compatible vault**: plain folders + markdown with YAML frontmatter and `[[wikilinks]]`. Open the folder in Obsidian and you get the graph view, backlinks, and folder tree for free. **Zero dependencies** — it's just `fs` writing markdown; Obsidian is an optional viewer, never required.
+
+- Cross-repo **one brain**: a global vault at `~/devcortex-brain` (configurable) aggregates every project under `Projects/<name>/`.
+- **Safe:** every note is stamped `managed_by: devcortex`; your own notes in the vault are never overwritten.
+- **Dev journal:** `brain journal` turns the activity ledger + git commits into a dated note (daily or `--weekly`).
+
+```bash
+devcortex brain sync                      # export this project → the vault (Decisions/ADRs/Phases/Entities + MOCs)
+devcortex brain journal                   # today's dev journal from the ledger + git commits
+devcortex brain journal --weekly          # last 7 days
+devcortex brain path --set ~/notes/brain  # point at a specific vault (default: ~/devcortex-brain)
+devcortex brain open                      # print the path → "Open folder as vault" in Obsidian
+```
+
+The vault is plain markdown — readable and greppable even without Obsidian. Run `brain sync` after milestones (or schedule it) to keep it current.
 
 ### Project structure
 

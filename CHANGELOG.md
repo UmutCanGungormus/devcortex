@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.5.0
+
+### Second brain — Obsidian-compatible knowledge vault
+Devcortex now renders its accumulated knowledge into a browsable second brain,
+without breaking the zero-dependency promise (it's only `fs` writing markdown;
+Obsidian is an optional viewer, not a dependency).
+
+- **`devcortex brain sync`** exports session-memory (decisions/entities/patterns),
+  ADRs, and phases into an Obsidian vault: folders + markdown with YAML frontmatter
+  and `[[wikilinks]]`, a per-project MOC and a top-level `Home.md`, with cross-links
+  (decision → phase, everything → project). Open the folder in Obsidian for the
+  graph view + backlinks.
+- **Cross-repo one brain:** global vault at `~/devcortex-brain` (config
+  `brain.vault_path`), aggregating every project under `Projects/<name>/`.
+- **Safe:** notes are stamped `managed_by: devcortex`; existing unmanaged notes are
+  never overwritten.
+- **`devcortex brain journal [--weekly]`** turns the activity ledger + git commits
+  into a dated dev-journal note.
+- New `brain.enabled` / `brain.vault_path` config (+ Brain category) and a
+  `/devcortex:brain` skill.
+
 ## 1.4.0
 
 ### Autonomous scheduled pipelines

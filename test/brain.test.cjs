@@ -110,6 +110,36 @@ test('brain sync renders memory/ADRs/phases into an Obsidian vault', () => {
   assert.match(home, /\[\[dcv7-import\]\]/);
 });
 
+test('brain journal writes a dated note from ledger activity', () => {
+  const ledgerDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dc-jr-ledger-'));
+  const { root, devcortexDir } = seedProject('journal-proj');
+  const brainDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dc-brainvault-'));
+
+  // seed a ledger event dated on the target day
+  const { openLedger } = require('../bin/lib/ledger.cjs');
+  const prev = process.env.DEVCORTEX_LEDGER_DIR;
+  process.env.DEVCORTEX_LEDGER_DIR = ledgerDir;
+  const l = openLedger();
+  l.record({ projectPath: root, task: 1, step: 'execute', action: 'write importer', status: 'ok', summary: 'built the thing', ts: '2026-07-17T10:00:00.000Z' });
+  l.close();
+
+  const env = { ...process.env, DEVCORTEX_BRAIN_DIR: brainDir, DEVCORTEX_LEDGER_DIR: ledgerDir };
+  const out = execFileSync('node', [CLI, 'brain', 'journal', '--date', '2026-07-17', '--json'],
+    { cwd: root, encoding: 'utf8', env });
+  const res = JSON.parse(out);
+  assert.strictEqual(res.action, 'brain-journal');
+  assert.strictEqual(res.activity, 1);
+  const note = path.join(brainDir, 'Journal/journal-proj-2026-07-17.md');
+  assert.ok(fs.existsSync(note));
+  const content = fs.readFileSync(note, 'utf8');
+  assert.match(content, /type: daily/);
+  assert.match(content, /## Activity/);
+  assert.match(content, /write importer/);
+  assert.match(content, /\[\[journal-proj\|journal-proj\]\]|\[\[journal-proj\]\]/);
+
+  if (prev === undefined) delete process.env.DEVCORTEX_LEDGER_DIR; else process.env.DEVCORTEX_LEDGER_DIR = prev;
+});
+
 test('brain sync is idempotent and preserves unmanaged notes', () => {
   const { root, devcortexDir } = seedProject('proj2');
   recordDecision(devcortexDir, { context: 'db', decision: 'use Postgres', rationale: 'jsonb' });
