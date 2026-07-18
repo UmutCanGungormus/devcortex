@@ -71,6 +71,25 @@ const RECIPES = {
       { from: 'ship', to: 'done' },
       { from: 'triage', to: 'done' }
     ]
+  },
+
+  'standup-plan': {
+    kind: 'job',
+    description: 'Pull overnight email + today calendar and draft a standup plan',
+    schedule: { cron: '0 9 * * 1-5' },
+    source: { type: 'email', query: 'unread mail since 17:00 yesterday, plus today calendar events' },
+    steps: [
+      'fetch: over the Microsoft 365 MCP, get unread mail since 17:00 yesterday and today calendar events',
+      'prompt: summarize into a 3-bullet standup plan - Yesterday / Today / Blockers',
+      'notify: your standup plan is ready - see the summary above'
+    ]
+  },
+  'standup-alert': {
+    kind: 'job',
+    description: 'Alert me that daily standup is starting',
+    schedule: { cron: '0 10 * * 1-5' },
+    source: { type: 'none' },
+    steps: ['notify: Daily standup is starting now']
   }
 };
 
@@ -106,6 +125,21 @@ function validateGraphInto(errors, recipe) {
 function validateRecipe(recipe) {
   const errors = [];
   if (!recipe || typeof recipe !== 'object') return { valid: false, errors: ['recipe missing'] };
+
+  if ((recipe.kind || 'pipeline') === 'job') {
+    const hasSteps = Array.isArray(recipe.steps) && recipe.steps.length > 0;
+    const hasNodes = Array.isArray(recipe.nodes) && recipe.nodes.length > 0;
+    if (!hasSteps && !hasNodes) errors.push('a job needs a non-empty steps[] (or a node graph)');
+    if (hasSteps && !recipe.steps.every(s => typeof s === 'string')) errors.push('job steps[] must be strings');
+    if (hasNodes) {
+      try {
+        const { validateGraph } = require('./pipeline-graph.cjs');
+        const gv = validateGraph({ nodes: recipe.nodes, edges: recipe.edges || [] });
+        if (!gv.valid) for (const e of gv.errors) errors.push('graph: ' + e);
+      } catch (e) { errors.push('graph: ' + e.message); }
+    }
+    return { valid: errors.length === 0, errors };
+  }
 
   if (!recipe.source || !recipe.source.type) errors.push('source.type required');
   if (!recipe.route || !recipe.route.by) errors.push('route.by required');

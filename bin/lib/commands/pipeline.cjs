@@ -188,6 +188,7 @@ function doRun(recipe, values, opts) {
  * @returns {string}
  */
 function buildRunbook(recipe, g) {
+  if ((recipe.kind || 'pipeline') === 'job') return buildJobRunbook(recipe);
   const L = [];
   L.push(`## Pipeline: ${recipe.name}`);
   L.push(recipe.description);
@@ -751,7 +752,7 @@ function doSet(recipe, values) {
  * is the engine it drives.
  */
 function doInstall(recipe, values) {
-  const cron = values.cron || '0 */6 * * *';
+  const cron = values.cron || (recipe.schedule && recipe.schedule.cron) || '0 */6 * * *';
   const routinePrompt = [
       `Run \`devcortex pipeline run ${recipe.name}\` and follow the emitted runbook EXACTLY.`,
       'Respect every guardrail: never exceed the per-run item cap, open DRAFT PRs only,',
@@ -779,7 +780,62 @@ function doInstall(recipe, values) {
   return result;
 }
 
+/**
+ * Runbook for a personal JOB: optional fetch (MCP) -> steps -> notify -> finish.
+ * No routing, no repo, no PR.
+ */
+function buildJobRunbook(recipe) {
+  const L = [];
+  const name = recipe.name;
+  L.push(`## Job: ${name}`);
+  if (recipe.description) L.push(recipe.description);
+  L.push('This is a personal recurring JOB - no repo, no PR. Do the steps, then finish.');
+  L.push('');
+  const src = recipe.source && recipe.source.type;
+  let n = 1;
+  if (src && src !== 'none' && src !== 'manual') {
+    L.push(`### ${n}. Fetch`);
+    L.push(`Pull inputs from the \`${src}\` source over MCP. Authenticate first if needed; if you`);
+    L.push('cannot authenticate headless, record the failure (final step) and stop cleanly. Query:');
+    L.push('```');
+    L.push(recipe.source.query || '(no query)');
+    L.push('```');
+    L.push('Hold the results in this session - a job does not route or dedup items.');
+    L.push('');
+    n++;
+  }
+  L.push(`### ${n}. Steps`);
+  for (const line of buildJobStepLines(recipe)) L.push(line);
+  n++;
+  L.push('');
+  L.push(`### ${n}. Finish`);
+  L.push(`Mark the run complete: \`devcortex pipeline record ${name} --cursor now\`, then report a one-line summary.`);
+  L.push('');
+  L.push('### Guardrails');
+  L.push('- Personal automation: never open PRs, never push code, never modify repositories.');
+  L.push('- If a required MCP connector is not authenticated, record the failure and stop.');
+  return L.join('\n');
+}
+
+function buildJobStepLines(recipe) {
+  const steps = Array.isArray(recipe.steps) ? recipe.steps : [];
+  if (!steps.length) return ['   (no steps defined)'];
+  const name = recipe.name;
+  return steps.map((raw, i) => {
+    const s = String(raw).trim();
+    const num = `   ${i + 1}.`;
+    const m = s.match(/^(fetch|prompt|notify|mcp):\s*(.*)$/i);
+    if (!m) return `${num} \`devcortex ${s}\``;
+    const verb = m[1].toLowerCase();
+    const body = m[2];
+    if (verb === 'fetch') return `${num} Fetch: ${body} (call the relevant MCP connector; hold results in-session).`;
+    if (verb === 'prompt') return `${num} ${body}`;
+    if (verb === 'mcp') return `${num} Over MCP: ${body}`;
+    return `${num} Notify: run \`devcortex alert --title "${name}" "${body.replace(/"/g, '\\"')}"\` (or send via the appropriate MCP).`;
+  });
+}
+
 module.exports = {
-  run, buildRunbook, buildStepLines,
+  run, buildRunbook, buildStepLines, buildJobRunbook, buildJobStepLines,
   renderMermaid, renderAsciiTree, recipeCatalog, recipeForEditor
 };

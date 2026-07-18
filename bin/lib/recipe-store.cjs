@@ -56,6 +56,25 @@ function saveRecipe(recipe) {
 
   const title = (recipe.title || recipe.name || '').toString();
   const name = slugify(title || recipe.name);
+
+  if (recipe.kind === 'job') {
+    const jsrc = recipe.source && typeof recipe.source === 'object' ? recipe.source : {};
+    const jjob = {
+      name, title: title || name, kind: 'job',
+      description: recipe.description || '',
+      schedule: recipe.schedule && recipe.schedule.cron ? { cron: String(recipe.schedule.cron) } : {},
+      source: jsrc.type ? { type: jsrc.type, query: jsrc.query || '' } : { type: 'none' },
+      steps: Array.isArray(recipe.steps) ? recipe.steps.filter(s => typeof s === 'string') : [],
+      nodes: Array.isArray(recipe.nodes) ? recipe.nodes : [],
+      edges: Array.isArray(recipe.edges) ? recipe.edges : [],
+      saved_at: new Date().toISOString(), user: true
+    };
+    const jv = validateRecipe(jjob);
+    if (!jv.valid) { const err = new Error('invalid recipe: ' + jv.errors.join('; ')); err.errors = jv.errors; throw err; }
+    fs.mkdirSync(pipelinesDir(), { recursive: true });
+    atomicWriteSync(recipeFile(name), JSON.stringify(jjob, null, 2));
+    return jjob;
+  }
   const src = recipe.source && typeof recipe.source === 'object' ? recipe.source : {};
 
   const source = { type: src.type || 'manual', query: src.query || '' };
