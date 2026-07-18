@@ -415,6 +415,15 @@ const COMMANDS = [
     handler: './lib/commands/recall.cjs',
     args: '  <query>          Text to search across activity summaries/actions/steps\n  --all            Search across all projects (default: current project)\n  --limit <n>      Max matches (default 20)\n  --project <path> Scope to a specific project path\n  --json           Machine-readable output'
   },
+  {
+    name: 'alert',
+    description: 'Fire a desktop notification (runs anywhere; for scheduled routines)',
+    usage: 'devcortex alert message [--title t] [--level info|warn|urgent] [--no-desktop] [--json]',
+    group: 'Tools',
+    implemented: true,
+    needsState: false,
+    handler: './lib/commands/alert.cjs'
+  },
 
   {
     name: 'skills',
