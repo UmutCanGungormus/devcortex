@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.6.0
+
+### Model routing profiles + visual pipeline editor
+- Five model profiles (max, balanced, budget, draft, quality) route each agent to
+  a model; pipeline `step` nodes can pin their own profile.
+- Visual pipeline editor: `devcortex pipeline visualize <recipe> --serve` opens a
+  zero-dependency node-graph editor (localhost) to author recipes - step, branch,
+  filter, loop, route, join, fanout nodes, a sandboxed expression evaluator
+  (`expr-eval`, no eval/Function), per-item compile preview, and a user recipe store.
+
+### Personal agent (runs anywhere)
+- `devcortex alert "<msg>"` - zero-dependency cross-platform desktop notification
+  (osascript / notify-send / terminal bell); runs in any path, for scheduled routines.
+- `kind:"job"` recipes - personal recurring automations (fetch -> steps -> notify)
+  with no repo and no PR. Built-ins: `standup-plan` (email + calendar -> a standup
+  plan) and `standup-alert`. `pipeline run`/`install` emit a job runbook a
+  `/schedule` routine follows; the job's cron travels on the recipe.
+- Email + calendar source normalizers (Microsoft 365 Graph shapes) so pipelines and
+  jobs can ingest inbox/calendar items with reliable dedup ids + routing fields.
+- `devcortex brief` - a zero-network morning digest assembled from cached data only
+  (recent alerts, the activity ledger, synced integrations); `--alert` fires a
+  one-line desktop notification for an 8am routine.
+
+
 ## 1.5.0
 
 ### Second brain — Obsidian-compatible knowledge vault
