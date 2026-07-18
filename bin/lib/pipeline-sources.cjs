@@ -55,6 +55,58 @@ function normalize(sourceType, raw) {
     };
   }
 
+  if (sourceType === 'email') {
+    // Microsoft 365 / Graph message shape (+ generic fallbacks). id = dedup id;
+    // account = routing field.
+    const id = raw.id || raw.messageId || raw.internetMessageId;
+    if (!id) return null;
+    const fromAddr = raw.from && raw.from.emailAddress
+      ? (raw.from.emailAddress.address || raw.from.emailAddress.name)
+      : (raw.from || raw.sender || null);
+    return {
+      id: String(id),
+      threadId: clip(raw.conversationId || raw.threadId, 200),
+      title: clip(raw.subject || raw.title || '(no subject)', 300),
+      from: clip(fromAddr, 200),
+      snippet: clip(raw.bodyPreview || raw.snippet || raw.preview, 400),
+      receivedAt: clip(raw.receivedDateTime || raw.receivedAt || raw.date, 40),
+      isUnread: raw.isRead != null ? !raw.isRead : (raw.isUnread != null ? !!raw.isUnread : null),
+      importance: clip(raw.importance, 20),
+      account: clip(raw.account || raw.mailbox || raw.parentFolderId, 120),
+      url: clip(raw.webLink || raw.url, 500)
+    };
+  }
+
+  if (sourceType === 'calendar') {
+    // Microsoft 365 / Graph event shape (+ generic fallbacks). id = dedup id;
+    // calendar = routing field.
+    const id = raw.id || raw.iCalUId || raw.eventId;
+    if (!id) return null;
+    const start = (raw.start && (raw.start.dateTime || raw.start.date)) || raw.start || raw.startAt;
+    const end = (raw.end && (raw.end.dateTime || raw.end.date)) || raw.end || raw.endAt;
+    const organizer = raw.organizer && raw.organizer.emailAddress
+      ? (raw.organizer.emailAddress.address || raw.organizer.emailAddress.name)
+      : (raw.organizer || null);
+    const attendees = Array.isArray(raw.attendees)
+      ? raw.attendees
+        .map(a => (a && a.emailAddress ? (a.emailAddress.address || a.emailAddress.name) : a))
+        .filter(v => typeof v === 'string')
+        .slice(0, 25)
+      : [];
+    return {
+      id: String(id),
+      title: clip(raw.subject || raw.title || '(no title)', 300),
+      start: clip(start, 40),
+      end: clip(end, 40),
+      location: clip(raw.location && (raw.location.displayName || raw.location), 200),
+      organizer: clip(organizer, 200),
+      attendees,
+      onlineMeetingUrl: clip((raw.onlineMeeting && raw.onlineMeeting.joinUrl) || raw.onlineMeetingUrl, 500),
+      calendar: clip(raw.calendar || raw.calendarId || 'default', 120),
+      url: clip(raw.webLink || raw.url, 500)
+    };
+  }
+
   return raw; // unknown source type: pass through unchanged
 }
 
