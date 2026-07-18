@@ -424,6 +424,15 @@ const COMMANDS = [
     needsState: false,
     handler: './lib/commands/alert.cjs'
   },
+  {
+    name: 'brief',
+    description: 'Morning digest from cached alerts, activity ledger, and synced integrations',
+    usage: 'devcortex brief [--project path] [--alert] [--limit N] [--json]',
+    group: 'Tools',
+    implemented: true,
+    needsState: false,
+    handler: './lib/commands/brief.cjs'
+  },
 
   {
     name: 'skills',
