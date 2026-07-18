@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { output, error, prefix } = require('../core.cjs');
 const { readState, findPhaseDir } = require('../state.cjs');
-const { getAgent, resolveModel } = require('../agents.cjs');
+const { getAgent, resolveModel, agentToolRef } = require('../agents.cjs');
 const { loadTemplate } = require('../templates.cjs');
 const { logEvent } = require('../logger.cjs');
 const { recordInvocation, estimateTokens, canSpend } = require('../cost.cjs');
@@ -160,7 +160,7 @@ function handleNewDebug(issueDescription, devcortexDir, state) {
     prefix(`Model: ${model}`),
     '',
     'Spawn the devcortex-debugger agent with the prompt above.',
-    'Use: Agent tool with subagent_type: "devcortex-debugger"'
+    `Use: Agent tool with ${agentToolRef('devcortex-debugger', model)}`
   ].join('\n'));
 
   return result;

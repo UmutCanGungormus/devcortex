@@ -166,6 +166,12 @@ function resolveModel(agentName, devcortexConfig) {
     if (profile && profile.models && profile.models[agentName]) {
       return profile.models[agentName];
     }
+    // Priority 2b: profile-level default (applies to every agent the profile's
+    // `models` map doesn't name explicitly) — takes precedence over the global
+    // default so a profile is self-contained.
+    if (profile && profile.default) {
+      return profile.default;
+    }
   }
 
   // Priority 3: global default
@@ -177,11 +183,47 @@ function resolveModel(agentName, devcortexConfig) {
   return 'inherit';
 }
 
+/**
+ * Map a resolved model id/string to the Agent-tool `model` alias.
+ * The Agent tool only accepts: 'opus', 'sonnet', 'haiku', 'fable'.
+ * Substring match keeps this stable across model-id revisions
+ * (e.g. 'claude-opus-4-8' → 'opus'). 'inherit'/unknown/empty → null.
+ * @param {string} resolved - Resolved model identifier
+ * @returns {('opus'|'sonnet'|'haiku'|'fable'|null)}
+ */
+function modelAlias(resolved) {
+  if (!resolved || typeof resolved !== 'string') return null;
+  const s = resolved.toLowerCase();
+  if (s === 'inherit') return null;
+  if (s.includes('opus')) return 'opus';
+  if (s.includes('sonnet')) return 'sonnet';
+  if (s.includes('haiku')) return 'haiku';
+  if (s.includes('fable')) return 'fable';
+  return null;
+}
+
+/**
+ * Build the parenthetical body used in Agent-tool spawn instructions.
+ * Includes the model alias only when it is known — otherwise the orchestrating
+ * Claude falls back to the session model (the pre-existing behavior).
+ * @param {string} subagentType - e.g. 'devcortex-executor'
+ * @param {string} model - Resolved model id (from resolveModel)
+ * @returns {string} e.g. `subagent_type: "devcortex-executor", model: "opus"`
+ */
+function agentToolRef(subagentType, model) {
+  const alias = modelAlias(model);
+  return alias
+    ? `subagent_type: "${subagentType}", model: "${alias}"`
+    : `subagent_type: "${subagentType}"`;
+}
+
 module.exports = {
   AGENTS,
   MAX_AGENTS,
   getAgent,
   listAgents,
   validateAgentCount,
-  resolveModel
+  resolveModel,
+  modelAlias,
+  agentToolRef
 };

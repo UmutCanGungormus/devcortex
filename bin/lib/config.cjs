@@ -18,7 +18,7 @@ const SCHEMA = {
   'workflow.auto_recover': { type: 'boolean', default: false, category: 'Workflow', description: 'Auto-recovery on verification failure' },
   'workflow.nyquist_validation': { type: 'boolean', default: false, category: 'Workflow', description: 'Enable Nyquist keyword validation in verification' },
   'agents.model': { type: 'string', default: 'inherit', category: 'Models', description: 'Default model for all agents' },
-  'agents.profile': { type: 'enum', values: ['quality', 'balanced', 'budget'], default: 'quality', category: 'Models', description: 'Active model profile preset' },
+  'agents.profile': { type: 'enum', values: ['max', 'balanced', 'budget', 'draft', 'quality'], default: 'quality', category: 'Models', description: 'Active model profile preset (max|balanced|budget|draft; quality=legacy default, no override/inherit)' },
   'enforcement.level': { type: 'enum', values: ['hard', 'balanced', 'soft'], default: 'hard', category: 'Enforcement', description: 'Skill enforcement strictness' },
   'enforcement.business_paths': { type: 'string[]', default: [], category: 'Enforcement', description: 'Glob patterns for business logic paths (TDD mandatory in balanced)', local: true },
   'enforcement.non_business_paths': { type: 'string[]', default: [], category: 'Enforcement', description: 'Glob patterns for non-business paths (TDD optional in balanced)', local: true },
@@ -60,33 +60,56 @@ const SCHEMA = {
   'checkpoint.route': { type: 'enum', values: ['auto', 'dashboard', 'native'], default: 'auto', category: 'Checkpoint', description: 'Where devcortex-flow blocking questions go: auto=TTY-detect (headless->dashboard, interactive->native picker); dashboard=always the dashboard checkpoint banner; native=always the in-terminal AskUserQuestion picker' },
 };
 
+// Model profile presets. Each profile sets a `default` (applied to every agent
+// not named in `models`) plus per-agent overrides in `models`. resolveModel()
+// consumes these: per-agent override > profile.models > profile.default >
+// global default > 'inherit'.
 const PROFILES = {
-  quality: {
-    description: 'All agents use highest quality model',
+  max: {
+    description: 'Every stage on Opus — highest quality',
+    default: 'claude-opus-4-8',
     models: {}
   },
   balanced: {
-    description: 'Quality for planning, efficient for checking',
+    description: 'Opus for plan/code/review, cheaper for the rest (recommended)',
+    default: 'claude-opus-4-8',
     models: {
-      'plan-checker': 'claude-sonnet-4-20250514',
-      verifier: 'claude-sonnet-4-20250514',
-      researcher: 'claude-sonnet-4-20250514',
-      'requirements-generator': 'claude-sonnet-4-20250514',
-      'roadmap-architect': 'claude-sonnet-4-20250514'
+      researcher: 'claude-sonnet-5',
+      'requirements-generator': 'claude-sonnet-5',
+      'test-generator': 'claude-sonnet-5',
+      synthesizer: 'claude-sonnet-5',
+      'plan-checker': 'claude-sonnet-5',
+      verifier: 'claude-haiku-4-5-20251001',
+      mapper: 'claude-haiku-4-5-20251001'
     }
   },
   budget: {
-    description: 'Minimize token cost',
+    description: 'Only code on Opus, rest cheap',
+    default: 'claude-sonnet-5',
     models: {
-      executor: 'claude-sonnet-4-20250514',
-      researcher: 'claude-haiku-4-5-20251001',
-      'plan-checker': 'claude-haiku-4-5-20251001',
+      executor: 'claude-opus-4-8',
+      planner: 'claude-opus-4-8',
       verifier: 'claude-haiku-4-5-20251001',
-      debugger: 'claude-haiku-4-5-20251001',
       mapper: 'claude-haiku-4-5-20251001',
-      'requirements-generator': 'claude-sonnet-4-20250514',
-      'roadmap-architect': 'claude-haiku-4-5-20251001'
+      'plan-checker': 'claude-haiku-4-5-20251001'
     }
+  },
+  draft: {
+    description: 'All Sonnet — fast cheap first pass',
+    default: 'claude-sonnet-5',
+    models: {
+      verifier: 'claude-haiku-4-5-20251001',
+      mapper: 'claude-haiku-4-5-20251001'
+    }
+  },
+  // Backward-compat: `quality` is the historical default profile name (still
+  // written by state-defaults/state-migration into every project). It has ALWAYS
+  // behaved as "no override → inherit the session model", so it MUST stay that
+  // way — otherwise every existing project silently flips to all-Opus the moment
+  // routing enforcement lands. Routing is opt-in: pick `max` for all-Opus.
+  quality: {
+    description: 'Legacy default — no model override; inherits the session model. Opt in to routing with --profile / new-task.',
+    models: {}
   }
 };
 

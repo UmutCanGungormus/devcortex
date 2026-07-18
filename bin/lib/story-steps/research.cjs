@@ -5,7 +5,7 @@ const path = require('node:path');
 const { writeState, atomicWriteSync } = require('../state.cjs');
 const { output, prefix } = require('../core.cjs');
 const { logEvent } = require('../logger.cjs');
-const { getAgent, resolveModel } = require('../agents.cjs');
+const { getAgent, resolveModel, agentToolRef } = require('../agents.cjs');
 const { generateExpertise } = require('../stack-expert.cjs');
 const { recordInvocation, estimateTokens } = require('../cost.cjs');
 const {
@@ -182,7 +182,7 @@ function stepResearch(devcortexDir, storyDir, storyMeta, state) {
     prefix(`Story: ${storyMeta.version} ${storyMeta.title}`),
     prefix('Step: Research'),
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-researcher") to spawn the researcher. Do NOT use other agent types.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-researcher', model)}) to spawn the researcher. Do NOT use other agent types.`,
     '',
     prefix(`Spawning ${agents.length} research agents:`),
     ...agents.map(a => prefix(`  - ${a.name}: ${a.area}`)),
@@ -287,7 +287,7 @@ function stepSynthesize(devcortexDir, storyDir, storyMeta, state) {
     prefix(`Story: ${storyMeta.version} ${storyMeta.title}`),
     prefix('Step: Synthesize Research'),
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-synthesizer") to spawn the synthesizer. Do NOT use other agent types.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-synthesizer', model)}) to spawn the synthesizer. Do NOT use other agent types.`,
     '',
     prefix(`Found ${researchFiles.length} research files to synthesize:`),
     ...researchFiles.map(f => prefix(`  - ${f.name}`)),

@@ -22,7 +22,7 @@
 
 **Devcortex turns Claude Code into a senior engineering team.** It orchestrates a team of specialized AI agents through a structured lifecycle — research → plan → build → review → verify — and a hard pipeline gate keeps Claude from skipping steps. You ship production-grade code, not demo-ware.
 
-`48 commands` · `13 core + 22 specialist agents` · `10 hooks` · `parallel multi-task` · `activity ledger` · `learning loop` · `autonomous pipelines` · `Obsidian second brain` · `zero dependencies`
+`48 commands` · `13 core + 22 specialist agents` · `10 hooks` · `parallel multi-task` · `activity ledger` · `learning loop` · `autonomous pipelines` · `visual pipeline editor` · `Obsidian second brain` · `zero dependencies`
 
 ```bash
 npx devcortex init
@@ -491,6 +491,13 @@ devcortex plan --force             # skip the research gate
 | `/devcortex:debug` | Standalone debugging — 4-phase scientific method |
 | `/devcortex:config` | 47 settings across 10 categories |
 | `/devcortex:ledger` | Inspect the activity ledger (`--recent`, `--task N`, `--projects`, `--sql`) |
+| `/devcortex:pipeline` | Autonomous scheduled pipelines + `visualize --serve` node-graph editor |
+| `/devcortex:brain` | Export accumulated knowledge to an Obsidian vault (`sync`, `journal`) |
+| `/devcortex:integrations` | Sync Jira/Figma tasks into the dashboard over MCP (`sync`, `show`, `clear`) |
+| `/devcortex:memory` | Inspect/record durable session memory (decisions, entities, patterns) |
+| `/devcortex:recall` | Full-text search everything past agents did across sessions |
+| `/devcortex:skills` | Mine recurring workflows from the ledger into candidate skills |
+| `/devcortex:checkpoint` | Human-in-the-loop gate — pause for input, answerable from the dashboard |
 | `/devcortex:remove` | Remove a phase or task |
 
 </details>
@@ -517,13 +524,17 @@ Plugin commands are namespaced (`my-plugin:my-command`) and auto-registered in t
 
 ### Configuration
 
-Three model profiles trade quality for cost:
+Five model profiles trade quality for cost (`agents.profile`, default `quality`):
 
 ```bash
-/devcortex:config set agents.profile quality     # best models everywhere
-/devcortex:config set agents.profile balanced    # quality for planning, efficient for checking
-/devcortex:config set agents.profile budget      # minimize token cost
+/devcortex:config set agents.profile max          # every agent on the top model
+/devcortex:config set agents.profile balanced     # top model for plan/code/review, cheaper elsewhere (recommended)
+/devcortex:config set agents.profile budget       # only the executor on the top model
+/devcortex:config set agents.profile draft        # cheapest model everywhere
+/devcortex:config set agents.profile quality      # legacy default — inherit the session model, no per-agent override
 ```
+
+Resolution order: per-agent override → profile → global default → `inherit`. Pipeline `step` nodes can pin their own profile too (applied only to the profile-aware commands `new-task`, `quick`, `auto`).
 
 Key settings:
 
@@ -625,6 +636,8 @@ npx devcortex init
 | `ledger.cjs` | Cross-session activity ledger (`node:sqlite` / JSONL) with FTS5 full-text search (`devcortex recall`) |
 | `skill-generator.cjs` | Static stack-command scaffolding **and** experience mining (`devcortex skills mine`) from ledger activity |
 | `pipeline-recipes.cjs` / `pipeline-router.cjs` / `pipeline-sources.cjs` | Autonomous pipeline engine: recipes, cross-repo state, repo routing, source normalization |
+| `pipeline-graph.cjs` / `expr-eval.cjs` | Node-graph recipe model + per-item compiler, and the sandboxed expression evaluator for branch/filter conditions (no `eval`) |
+| `recipe-store.cjs` | Persistence for user-authored recipes (`~/.devcortex/pipelines/<slug>.recipe.json`), served by the visual editor |
 | `brain.cjs` | Obsidian-compatible knowledge vault export (memory/ADRs/phases → linked notes) |
 
 Commands declare a `handler` field in the registry and the CLI dispatches directly to the handler module — 48 commands across 6 categories. Devcortex is Claude Code-exclusive, integrating via `settings.json` hooks and shell scripts.
@@ -659,7 +672,7 @@ devcortex recall "rate limiting" --all     # across every project in the ledger
 Devcortex is session-triggered — it can't wake itself. A **pipeline** closes that gap by pairing devcortex with a **Claude Code routine** (scheduled cloud agent) as the clock:
 
 - `devcortex pipeline run <recipe>` emits a **runbook** (never touches the network); the routine's session follows it — pulling work over MCP and running git.
-- Built-in recipes: **`sentry-triage`** (unresolved Sentry errors) and **`jira-assigned`** (Jira issues assigned to you). Each: ingest → **route every item to the repo it belongs to** → fix pipeline → **draft PR**.
+- Built-in recipes: **`sentry-triage`** (unresolved Sentry errors), **`jira-assigned`** (Jira issues assigned to you), and **`sentry-triage-graph`** (a graph-form recipe that branches on severity — fix high-severity, triage the rest). Each: ingest → **route every item to the repo it belongs to** → fix pipeline → **draft PR**.
 - Cross-repo by design: state lives globally under `~/.devcortex/pipelines/`; `pipeline-router` resolves each item to a local repo (explicit map, else ledger-seen repos).
 - Guardrails: off by default (`pipeline enable`), per-run item cap, **draft PRs only / never merge**, dedup so no item is reprocessed, overlap guard, and a `pipelines.enabled` master kill-switch.
 - `devcortex pipeline install <recipe> --cron "<expr>"` prints the `/schedule` routine spec to run it unattended.
@@ -675,11 +688,58 @@ devcortex pipeline install jira-assigned --cron "0 8,11,14,17,20 * * *"
 # Inspect / preview / stop
 devcortex pipeline list                                     # recipes + state
 devcortex pipeline run jira-assigned --dry-run              # see the runbook without starting a run
+devcortex pipeline compile jira-assigned --item '{"key":"COUR-42","projectKey":"COUR"}'  # dry-compile one item → the exact devcortex cmds
 devcortex pipeline state jira-assigned                      # cursor, processed, pending
 devcortex pipeline disable jira-assigned                    # kill-switch (or: config set pipelines.enabled false)
 ```
 
 Each scheduled run: pulls items over MCP → `pipeline sync` → for each new item resolves its repo, runs `new-task → auto → ship --pr --draft` there, then `pipeline record`. Draft PRs only; nothing is ever merged automatically.
+
+### Visual pipeline editor
+
+Recipes are just data, so you don't have to hand-write JSON — you can **author them in a browser**. `pipeline visualize --serve` opens a node-graph editor (n8n / ComfyUI style) for the exact flow each item runs through:
+
+```bash
+devcortex pipeline visualize sentry-triage-graph --serve   # opens the editor at http://127.0.0.1:4477
+devcortex pipeline visualize jira-assigned --serve --port 5000
+devcortex pipeline visualize sentry-triage                 # no --serve → just print the ASCII tree + Mermaid
+```
+
+The page is fully self-contained (zero external assets — strict CSP, system fonts) and talks to a **localhost-only** server. In it you:
+
+- **Drag nodes from the palette** and wire them port-to-port. Node types:
+
+  | Node | What it does |
+  |------|--------------|
+  | `step` | run a `devcortex` command (`cmd`), optionally pinned to a model `profile` |
+  | `branch` | split on a boolean expression over item fields → **yes / no** edges (resolved at compile time) |
+  | `filter` | drop the item when the expression is false |
+  | `loop` | repeat a body a fixed `times` or `while <expr>` (bounded; hard cap 100) — `body` / `exit` edges |
+  | `route` | structural entry marker |
+  | `fanout` | split into parallel downstreams |
+  | `join` | re-converge parallel branches |
+
+- **Edit fields in the inspector** — command, expression, model profile, loop bounds — and set each edge's condition (`yes` / `no`, runtime `on-success` / `on-failure`, loop `body` / `exit`).
+- **Test before you save** — pick a synced item (or paste item JSON) and hit **Compile** to see the exact `devcortex …` commands the recipe emits for that item (static branches/filters resolved; runtime conditionals listed separately).
+- **Save** to persist a user recipe under `~/.devcortex/pipelines/<slug>.recipe.json`. Built-ins are read-only — **Clone** one to start editing. A live drawer mirrors the flow as an ASCII tree + Mermaid you can copy.
+
+Branch/filter expressions run through a tiny **sandboxed evaluator** (`expr-eval.cjs`) — no `eval` / `Function`, just `== != > >= < <= && || ! in`, numbers / strings / booleans, arrays, and dotted item fields, e.g. `level == 'error' || count.errors > 5`.
+
+<details>
+<summary>The editor's localhost API (127.0.0.1 only, same-origin enforced, 2 MB body cap)</summary>
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| `GET` | `/` | serve the editor page |
+| `GET` | `/api/recipes` | catalog `{ builtin[], saved[] }` |
+| `GET` | `/api/recipe/<name>` | one recipe (saved wins over built-in) |
+| `POST` | `/api/recipe` | create/update a user recipe |
+| `DELETE` | `/api/recipe/<name>` | delete a user recipe |
+| `GET` | `/api/items/<name>` | synced-item preview for the Test panel |
+| `POST` | `/api/compile` | compile a recipe against a sample item |
+| `POST` | `/shutdown` | stop the server |
+
+</details>
 
 ### Second brain (Obsidian)
 

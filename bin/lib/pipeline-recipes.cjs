@@ -40,6 +40,37 @@ const RECIPES = {
     perItem: ['new-task --light --parallel', 'auto', 'ship --pr'],
     guardrails: { max_items: 3, draft_pr: true },
     dedup: { key: 'key' }
+  },
+  // A graph-form recipe: high-severity Sentry errors get the full fix pipeline;
+  // lower-severity ones are triaged only. `level` is an item field (STATIC
+  // branch, resolved per item at compile time). The verify→ship edge is a
+  // RUNTIME edge (only ship a PR when verify succeeded inside the session).
+  'sentry-triage-graph': {
+    description: 'Sentry errors: fix high-severity, triage the rest — branch on item severity',
+    source: { type: 'sentry', query: 'is:unresolved' },
+    route: { by: 'project' },
+    guardrails: { max_items: 3, draft_pr: true },
+    dedup: { key: 'id' },
+    nodes: [
+      { id: 'route', type: 'route' },
+      { id: 'sev', type: 'branch', expr: "level == 'error' || level == 'fatal'" },
+      { id: 'fix', type: 'step', cmd: 'new-task --light --parallel' },
+      { id: 'auto', type: 'step', cmd: 'auto' },
+      { id: 'verify', type: 'step', cmd: 'verify' },
+      { id: 'ship', type: 'step', cmd: 'ship --pr' },
+      { id: 'triage', type: 'step', cmd: 'quick "triage low-severity Sentry issue"' },
+      { id: 'done', type: 'join' }
+    ],
+    edges: [
+      { from: 'route', to: 'sev' },
+      { from: 'sev', to: 'fix', when: true },
+      { from: 'sev', to: 'triage', when: false },
+      { from: 'fix', to: 'auto' },
+      { from: 'auto', to: 'verify' },
+      { from: 'verify', to: 'ship', when: 'on-success' },
+      { from: 'ship', to: 'done' },
+      { from: 'triage', to: 'done' }
+    ]
   }
 };
 
@@ -60,15 +91,28 @@ function loadRecipe(name) {
   return RECIPES[name] ? { name, ...RECIPES[name] } : null;
 }
 
+/** Append graph-validation errors (if a node graph is present) into `errors`. */
+function validateGraphInto(errors, recipe) {
+  try {
+    const { validateGraph } = require('./pipeline-graph.cjs');
+    const gv = validateGraph({ nodes: recipe.nodes, edges: recipe.edges || [] });
+    if (!gv.valid) for (const e of gv.errors) errors.push(`graph: ${e}`);
+  } catch (e) { errors.push(`graph: ${e.message}`); }
+}
+
 /**
  * Validate a recipe object. @returns {{valid:boolean, errors:string[]}}
  */
 function validateRecipe(recipe) {
   const errors = [];
   if (!recipe || typeof recipe !== 'object') return { valid: false, errors: ['recipe missing'] };
+
   if (!recipe.source || !recipe.source.type) errors.push('source.type required');
   if (!recipe.route || !recipe.route.by) errors.push('route.by required');
-  if (!Array.isArray(recipe.perItem) || recipe.perItem.length === 0) errors.push('perItem must be a non-empty array');
+  const hasPerItem = Array.isArray(recipe.perItem) && recipe.perItem.length > 0;
+  const hasNodes = Array.isArray(recipe.nodes) && recipe.nodes.length > 0;
+  if (!hasPerItem && !hasNodes) errors.push('perItem must be a non-empty array (or provide a node graph)');
+  if (hasNodes) validateGraphInto(errors, recipe);
   if (!recipe.dedup || !recipe.dedup.key) errors.push('dedup.key required');
   return { valid: errors.length === 0, errors };
 }

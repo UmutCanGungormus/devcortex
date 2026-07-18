@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { parseArgs } = require('node:util');
 const { readState, atomicWriteSync } = require('../state.cjs');
+const { resolveModel, agentToolRef } = require('../agents.cjs');
 const { logEvent } = require('../logger.cjs');
 const { output, error, prefix, pipelineGate, requirePassedReview } = require('../core.cjs');
 const { recordInvocation, estimateTokens } = require('../cost.cjs');
@@ -77,6 +78,7 @@ async function run(args = [], opts = {}) {
       list: { type: 'boolean', default: false },
       promote: { type: 'string' },
       task: { type: 'string' },
+      profile: { type: 'string' },
       json: { type: 'boolean', default: false }
     },
     strict: false,
@@ -89,6 +91,27 @@ async function run(args = [], opts = {}) {
   if (!state || !state.project?.initialized) {
     error("Project not initialized. Run '/devcortex:new-project' first.");
     return { action: 'error', error: 'not-initialized', recovery: "Run 'devcortex new-project' to initialize the project" };
+  }
+
+  // --profile <max|balanced|budget|draft>: select a model routing profile.
+  // NOTE: this persists to devcortex.json (agents.profile), so it is
+  // session/config-scoped — it changes model routing for ALL subsequent agents
+  // in this project, not just this task. Per-task model isolation is future work.
+  if (values.profile != null) {
+    const allowed = ['max', 'balanced', 'budget', 'draft'];
+    if (!allowed.includes(values.profile)) {
+      error(`--profile must be one of: ${allowed.join(', ')}`);
+      return { action: 'error', error: 'invalid-profile', recovery: `Use one of: ${allowed.join(', ')}` };
+    }
+    try {
+      const { setConfig } = require('../config.cjs');
+      setConfig(devcortexDir, 'agents.profile', values.profile);
+      // Refresh in-memory state so downstream resolveModel() sees the new profile.
+      Object.assign(state, readState(devcortexDir) || state);
+    } catch (e) {
+      error(`Failed to set model profile: ${e.message}`);
+      return { action: 'error', error: 'profile-write-failed', message: e.message };
+    }
   }
 
   if (values.list) return handleList(devcortexDir, state);
@@ -208,7 +231,7 @@ function handleNewTask(devcortexDir, state, description, options) {
   ledgerRecord(devcortexDir, { task: taskNum, agent: 'cli', step: 'init', action: isParallel ? 'create-parallel' : 'create', summary: description, status: 'initialized' });
 
   const firstStep = mode === 'light' ? 'research' : 'discuss';
-  const steps = buildStepInstructions(taskNum, slug, taskDir, devcortexDir, mode, options.research, description, worktree);
+  const steps = buildStepInstructions(taskNum, slug, taskDir, devcortexDir, mode, options.research, description, worktree, state);
 
   // Cross-session recall: surface prior ledger work relevant to this task so the
   // agent starts with context instead of a blank slate. Best-effort, never fatal.
@@ -250,9 +273,12 @@ function handleNewTask(devcortexDir, state, description, options) {
   return result;
 }
 
-function buildStepInstructions(taskNum, slug, taskDir, devcortexDir, mode, research, description, worktree) {
+function buildStepInstructions(taskNum, slug, taskDir, devcortexDir, mode, research, description, worktree, state) {
   const padded = padPhaseNumber(taskNum);
   const steps = {};
+  // Resolve the model per agent so each spawn instruction carries the Agent-tool
+  // alias (opus/sonnet/haiku/fable) when the active profile/config pins one.
+  const ref = (subagentType, agentName) => agentToolRef(subagentType, resolveModel(agentName, state));
   const wtNote = worktree
     ? `\nISOLATION: This is a parallel task. Make ALL file edits inside its worktree:\n  ${worktree.path}\n  (branch: ${worktree.branch}). Run devcortex bookkeeping commands from the main project root.\n`
     : '';
@@ -266,7 +292,7 @@ function buildStepInstructions(taskNum, slug, taskDir, devcortexDir, mode, resea
     '3. What are the risks or edge cases?',
     '4. What dependencies does this have?', '',
     'After discussion, save decisions to:', `\`${taskDir}/CONTEXT.md\``, '',
-    'IMPORTANT: If you need to explore the codebase, use the Agent tool (subagent_type: "devcortex-researcher"). Do NOT use other agent types.', '',
+    `IMPORTANT: If you need to explore the codebase, use the Agent tool (${ref('devcortex-researcher', 'researcher')}). Do NOT use other agent types.`, '',
     'Then run: `npx devcortex new-task --continue ' + taskNum + '`'
   ].filter(Boolean).join('\n');
 
@@ -278,7 +304,7 @@ function buildStepInstructions(taskNum, slug, taskDir, devcortexDir, mode, resea
     '1. How does the existing codebase handle similar features?',
     '2. What are the best practices for this type of change?', '',
     'Save findings to:', `\`${taskDir}/RESEARCH.md\``, '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-researcher") to spawn the researcher. Do NOT use other agent types.', '',
+    `IMPORTANT: Use the Agent tool (${ref('devcortex-researcher', 'researcher')}) to spawn the researcher. Do NOT use other agent types.`, '',
     'Then run: `npx devcortex new-task --continue ' + taskNum + '`'
   ].filter(Boolean).join('\n');
 
@@ -295,7 +321,7 @@ function buildStepInstructions(taskNum, slug, taskDir, devcortexDir, mode, resea
     `Read research: \`${taskDir}/RESEARCH.md\``, '',
     `Write plan to: \`${taskDir}/PLAN-1.md\``,
     'Use standard Devcortex plan format with YAML frontmatter.', '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-planner") to spawn the planner. Do NOT use other agent types.', '',
+    `IMPORTANT: Use the Agent tool (${ref('devcortex-planner', 'planner')}) to spawn the planner. Do NOT use other agent types.`, '',
     'Then run: `npx devcortex new-task --continue ' + taskNum + '`'
   ].filter(Boolean).join('\n');
 
@@ -309,7 +335,7 @@ function buildStepInstructions(taskNum, slug, taskDir, devcortexDir, mode, resea
     '- If a task fails, retry once then escalate', '',
     `Write summary to: \`${taskDir}/SUMMARY-1.md\``,
     'Include: key files modified, decisions made, Self-Check status.', '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-executor") to spawn the executor. Do NOT use other agent types.', '',
+    `IMPORTANT: Use the Agent tool (${ref('devcortex-executor', 'executor')}) to spawn the executor. Do NOT use other agent types.`, '',
     'Then run: `npx devcortex new-task --continue ' + taskNum + '`',
     mode !== 'light' ? '\nTo skip verify and finish after review: `npx devcortex new-task --complete ' + taskNum + '`' : ''
   ].filter(Boolean).join('\n');
@@ -323,7 +349,7 @@ function buildStepInstructions(taskNum, slug, taskDir, devcortexDir, mode, resea
       '2. SUBSTANTIVE: Contains real implementation (no stubs)',
       '3. WIRED: Properly imported and consumed', '',
       `Write results to: \`${taskDir}/VERIFICATION.md\``, '',
-      'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-verifier") to spawn the verifier. Do NOT use other agent types.', '',
+      `IMPORTANT: Use the Agent tool (${ref('devcortex-verifier', 'verifier')}) to spawn the verifier. Do NOT use other agent types.`, '',
       'Then run: `npx devcortex new-task --continue ' + taskNum + '`', '',
       'To skip and finish: `npx devcortex new-task --complete ' + taskNum + '`'
     ].join('\n');
@@ -341,7 +367,7 @@ function buildStepInstructions(taskNum, slug, taskDir, devcortexDir, mode, resea
     '- Project code style consistency',
     '- Confidence-based filtering (only real issues, ≥80%)', '',
     'MANDATORY: Do NOT skip review because changes seem "small" or "trivial".', '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-reviewer") to spawn the reviewer. Do NOT use other agent types.', '',
+    `IMPORTANT: Use the Agent tool (${ref('devcortex-reviewer', 'reviewer')}) to spawn the reviewer. Do NOT use other agent types.`, '',
     'Then run: `npx devcortex new-task --continue ' + taskNum + '`', '',
     'Escape hatch (skip remaining steps): `npx devcortex new-task --complete ' + taskNum + '`'
   ].join('\n');
@@ -451,7 +477,7 @@ function handleContinue(devcortexDir, state, taskNum, opts = {}) {
 
   const steps = buildStepInstructions(
     taskNum, taskMeta.slug, taskDir, devcortexDir,
-    taskMeta.mode, taskMeta.research, taskMeta.description, worktree
+    taskMeta.mode, taskMeta.research, taskMeta.description, worktree, state
   );
 
   logEvent(devcortexDir, 0, { type: 'task-continue', task: taskNum, step: nextStep });

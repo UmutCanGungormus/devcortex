@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { getPhasePlans } = require('./phase-manifest.cjs');
+const { agentToolRef } = require('./agents.cjs');
 
 /**
  * Path to the wave-status sidecar that `execute --wave-join` writes after a
@@ -125,7 +126,7 @@ function getNextWave(phaseDir) {
  * @param {object} waveInfo - from getNextWave
  * @returns {string} Human-readable wave execution guidance
  */
-function buildWaveInstructions(waveInfo) {
+function buildWaveInstructions(waveInfo, executorModel) {
   if (waveInfo.allComplete) return 'All plans in all waves are complete.';
 
   const lines = [
@@ -135,7 +136,7 @@ function buildWaveInstructions(waveInfo) {
 
   if (waveInfo.isParallel) {
     lines.push('  Mode: PARALLEL — these plans are independent and can run simultaneously');
-    lines.push('  Use separate Agent tool calls for each plan (subagent_type: "devcortex-executor")');
+    lines.push(`  Use separate Agent tool calls for each plan (${agentToolRef('devcortex-executor', executorModel)})`);
   } else {
     lines.push('  Mode: SEQUENTIAL — single plan execution');
   }

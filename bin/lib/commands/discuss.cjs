@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { readState, writeState, atomicWriteSync, syncPhaseStatus, validatePhaseOrder } = require('../state.cjs');
+const { resolveModel, agentToolRef } = require('../agents.cjs');
 const { padPhaseNumber } = require('../phase-utils.cjs');
 const { parseRoadmap } = require('../roadmap.cjs');
 const { loadTemplate, interpolate } = require('../templates.cjs');
@@ -182,7 +183,7 @@ function handleAnalyze(args, devcortexDir, state) {
   const humanLines = [
     `[devcortex] Discussion analysis for Phase ${phaseNumber}: ${phase.name}`,
     '',
-    'IMPORTANT: If you need to explore the codebase, use the Agent tool (subagent_type: "devcortex-researcher"). Do NOT use other agent types.',
+    `IMPORTANT: If you need to explore the codebase, use the Agent tool (${agentToolRef('devcortex-researcher', resolveModel('researcher', state))}). Do NOT use other agent types.`,
     '',
     prompt
   ];

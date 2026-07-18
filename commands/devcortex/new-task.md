@@ -1,7 +1,7 @@
 ---
 name: devcortex:new-task
 description: Create a significant task with full discuss → plan → execute → review → verify → complete pipeline
-argument-hint: '"description" [--continue [N]] [--parallel] [--switch N] [--merge N] [--status [N]] [--list] [--promote N] [--light] [--json]'
+argument-hint: '"description" [--profile max|balanced|budget|draft] [--continue [N]] [--parallel] [--switch N] [--merge N] [--status [N]] [--list] [--promote N] [--light] [--json]'
 allowed-tools:
   - Read
   - Write
@@ -44,13 +44,27 @@ NEVER suggest skipping the pipeline. NEVER suggest using a different command. AL
 
 <process>
 1. Ask the user what task they want to work on using AskUserQuestion
-2. Run: `npx devcortex new-task "description"` [--light]
+2. Run: `npx devcortex new-task "description"` [--light] [--profile <name>] (see <model-profile>)
 3. READ the output carefully — it contains step-by-step instructions
 4. Follow EACH step in order. After each step completes, run: `npx devcortex new-task --continue`
 5. Pipeline: discuss → research → plan → execute → review → verify → complete (research + review mandatory, no bypass)
 6. On completion, optionally promote to roadmap: `npx devcortex new-task --promote N`
 7. List tasks: `npx devcortex new-task --list`
 </process>
+
+<model-profile>
+`--profile` selects which model each pipeline agent runs on (persisted to
+`agents.profile` in devcortex.json — config-scoped, applies to all subsequent agents).
+
+When the user runs new-task WITHOUT `--profile`, present the 4 profiles as a choice
+(AskUserQuestion) before creating the task, then re-invoke with the chosen `--profile`:
+- **max** — every stage on Opus. Highest quality, highest cost.
+- **balanced** — Opus for plan/code/review, Sonnet/Haiku for the rest. Recommended.
+- **budget** — only code on Opus, everything else cheap. Low cost.
+- **draft** — all Sonnet (Haiku for verify/map). Fast cheap first pass.
+
+If the user already passed `--profile`, skip the question and honor it.
+</model-profile>
 
 <multi-task>
 Multiple tasks can be active at once. Each `--continue`/`--complete`/`--status` accepts an

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readState, writeState, atomicWriteSync, syncPhaseStatus, validatePhaseOrder, findPhaseDir } = require('../state.cjs');
 const { loadTemplate, interpolate, loadTemplateWithOverlay } = require('../templates.cjs');
-const { getAgent, resolveModel } = require('../agents.cjs');
+const { getAgent, resolveModel, agentToolRef } = require('../agents.cjs');
 const { logEvent } = require('../logger.cjs');
 const { output, error, success, pipelineGate, requirePassedReview } = require('../core.cjs');
 const antiPatterns = require('../anti-patterns.cjs');
@@ -448,7 +448,7 @@ async function run(args = [], opts = {}) {
     `[devcortex] Adversarial pass: ${adversarial ? 'on (refute each must_have)' : 'off'}`,
     `[devcortex] Output: ${outputPath}`,
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-verifier") to spawn the verifier. Do NOT use other agent types.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-verifier', model)}) to spawn the verifier. Do NOT use other agent types.`,
     '',
     fullPrompt
   ];

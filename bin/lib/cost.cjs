@@ -7,12 +7,19 @@ const { estimateTokens } = require('./tokens.cjs');
 
 const METRICS_FILE = 'metrics.json';
 
-// Default per-million-token pricing (conservative estimates)
+// Default per-million-token pricing (USD per 1M input / output tokens).
+// Current model ids first; legacy ids retained so historical ledger entries
+// still price correctly.
 const DEFAULT_PRICING = {
+  // Current models
+  'claude-fable-5': { input: 10.00, output: 50.00 },
+  'claude-opus-4-8': { input: 5.00, output: 25.00 },
+  'claude-sonnet-5': { input: 3.00, output: 15.00 },
+  'claude-haiku-4-5-20251001': { input: 1.00, output: 5.00 },
+  // Legacy ids (kept for back-compat with existing metrics.json ledgers)
   'claude-opus-4-6': { input: 15.00, output: 75.00 },
   'claude-sonnet-4-6': { input: 3.00, output: 15.00 },
   'claude-sonnet-4-20250514': { input: 3.00, output: 15.00 },
-  'claude-haiku-4-5-20251001': { input: 0.25, output: 1.25 },
   'inherit': { input: 15.00, output: 75.00 } // Conservative default
 };
 

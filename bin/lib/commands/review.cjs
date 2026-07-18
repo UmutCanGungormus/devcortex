@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readState, writeState, syncPhaseStatus, validatePhaseOrder, findPhaseDir } = require('../state.cjs');
 const { loadTemplateWithOverlay, interpolate, loadTemplate } = require('../templates.cjs');
-const { getAgent, resolveModel } = require('../agents.cjs');
+const { getAgent, resolveModel, agentToolRef } = require('../agents.cjs');
 const { logEvent } = require('../logger.cjs');
 const { output, error, prefix, pipelineGate } = require('../core.cjs');
 const { generateExpertise, getDetectedFramework } = require('../stack-expert.cjs');
@@ -204,7 +204,7 @@ async function runReviewOnDir(targetDir, label, devcortexDir, state, args) {
     `[devcortex] Summary: ${targetDir}`,
     `[devcortex] Review output: ${reviewPath}`,
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-reviewer") to spawn the reviewer.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-reviewer', model)}) to spawn the reviewer.`,
     '',
     `After review, run: ${nextCmd}`,
     '',
@@ -426,7 +426,7 @@ async function run(args = [], opts = {}) {
         prefix(`Model: ${specModel}`),
         prefix(`Output: ${specReviewPath}`),
         '',
-        'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-spec-reviewer") to spawn the spec reviewer.',
+        `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-spec-reviewer', specModel)}) to spawn the spec reviewer.`,
         'This pass verifies implementation against plan must_haves.',
         '',
         'After the spec reviewer completes, run quality review: npx devcortex review --quality-only --phase ' + phaseNumber,
@@ -515,7 +515,7 @@ async function run(args = [], opts = {}) {
     prefix(`Model: ${model}`),
     prefix(`Output: ${reviewPath}`),
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-reviewer") to spawn the reviewer.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-reviewer', model)}) to spawn the reviewer.`,
     'Do NOT review the code yourself. The reviewer agent has framework-specific expertise.',
     '',
     'After the reviewer agent completes, run: npx devcortex review --result --phase ' + phaseNumber,

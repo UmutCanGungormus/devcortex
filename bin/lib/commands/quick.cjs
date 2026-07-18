@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readState, writeState, atomicWriteSync, findPhaseDir } = require('../state.cjs');
 const { loadTemplate, interpolate } = require('../templates.cjs');
-const { resolveModel } = require('../agents.cjs');
+const { resolveModel, agentToolRef } = require('../agents.cjs');
 const { logEvent } = require('../logger.cjs');
 const { output, error, success, prefix, pipelineGate, requirePassedReview } = require('../core.cjs');
 const { generateExpertise } = require('../stack-expert.cjs');
@@ -230,7 +230,7 @@ function handleInit(args, devcortexDir, state) {
       '[devcortex] Research phase (mandatory)',
       `[devcortex] Directory: ${taskDir}`,
       '',
-      'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-researcher") to spawn the researcher.',
+      `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-researcher', model)}) to spawn the researcher.`,
       'Do NOT research the task yourself.',
       '',
       `Write findings to: ${researchPath}`,
@@ -337,7 +337,7 @@ function handleInit(args, devcortexDir, state) {
     researchGateNote || '',
     `[devcortex] Directory: ${taskDir}`,
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-planner") to spawn the planner.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-planner', model)}) to spawn the planner.`,
     'Do NOT plan the task yourself.',
     '',
     `After planner completes, run: npx devcortex quick --execute --task ${nextNum}`,
@@ -430,7 +430,7 @@ function handleExecute(args, devcortexDir, state) {
     `[devcortex] Plan: ${planPath}`,
     `[devcortex] Summary: ${summaryPath}`,
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-executor") to spawn the executor.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-executor', model)}) to spawn the executor.`,
     'Do NOT execute the tasks yourself.',
     '',
     `After executor completes, run: ${nextCmd}`,
@@ -517,7 +517,7 @@ function handleVerify(args, devcortexDir, state) {
   const humanText = [
     `[devcortex] Verifying Quick Task ${taskNum}`,
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-verifier") to spawn the verifier.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-verifier', model)}) to spawn the verifier.`,
     '',
     `After verification, run: npx devcortex quick --complete --task ${taskNum}`,
     '',

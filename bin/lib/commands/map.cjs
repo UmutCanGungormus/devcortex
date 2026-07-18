@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { getAgent, resolveModel } = require('../agents.cjs');
+const { getAgent, resolveModel, agentToolRef } = require('../agents.cjs');
 const { loadTemplate, interpolate } = require('../templates.cjs');
 const { readState } = require('../state.cjs');
 const { scanFiles } = require('../security.cjs');
@@ -125,7 +125,7 @@ function run(args = [], opts = {}) {
   const humanLines = [
     prefix(`Mapper ready: ${focusAgents.length} focus area(s) — ${focusAreas.join(', ')}`),
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-mapper") to spawn the mapper. Do NOT use other agent types.'
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-mapper', resolveModel('mapper', state))}) to spawn the mapper. Do NOT use other agent types.`
   ].join('\n');
   output(result, humanLines);
   return result;

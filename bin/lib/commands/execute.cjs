@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { readState, writeState, syncPhaseStatus, validatePhaseOrder, findPhaseDir } = require('../state.cjs');
 const { loadTemplate, interpolate, loadTemplateWithOverlay } = require('../templates.cjs');
-const { getAgent, resolveModel } = require('../agents.cjs');
+const { getAgent, resolveModel, agentToolRef } = require('../agents.cjs');
 const { logEvent } = require('../logger.cjs');
 const { output, error, pipelineGate } = require('../core.cjs');
 const { recordInvocation, estimateTokens, canSpend, estimateCost } = require('../cost.cjs');
@@ -823,7 +823,7 @@ async function run(args = [], opts = {}) {
       `[devcortex] Model: ${model}`,
       `[devcortex] After executor completes, verify with: ${verifyCmd}`,
       '',
-      'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-executor") to spawn the executor.',
+      `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-executor', model)}) to spawn the executor.`,
       pipelineGate(verifyCmd),
       '',
       taskPrompt
@@ -997,10 +997,10 @@ async function run(args = [], opts = {}) {
   // Wave-aware orchestration: if parallel, include wave instructions for multi-executor spawning
   if (waveInfo && waveInfo.isParallel) {
     humanLines.push('');
-    humanLines.push(buildWaveInstructions(waveInfo));
+    humanLines.push(buildWaveInstructions(waveInfo, model));
     humanLines.push('');
   }
-  humanLines.push('IMPORTANT: Use the Agent tool (subagent_type: "devcortex-executor") to spawn the executor. Do NOT use other agent types.');
+  humanLines.push(`IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-executor', model)}) to spawn the executor. Do NOT use other agent types.`);
   humanLines.push(pipelineGate(`npx devcortex review --phase ${phaseNumber}`));
   humanLines.push('');
   humanLines.push(fullPrompt);

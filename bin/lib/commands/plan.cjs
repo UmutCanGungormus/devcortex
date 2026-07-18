@@ -5,7 +5,7 @@ const path = require('node:path');
 const { readState, writeState, syncPhaseStatus, validatePhaseOrder, findPhaseDir } = require('../state.cjs');
 const { parseRoadmap } = require('../roadmap.cjs');
 const { loadTemplate, interpolate, loadTemplateWithOverlay } = require('../templates.cjs');
-const { getAgent, resolveModel } = require('../agents.cjs');
+const { getAgent, resolveModel, agentToolRef } = require('../agents.cjs');
 const { logEvent } = require('../logger.cjs');
 const { estimateFromPlan, getDefaultBudget } = require('../complexity.cjs');
 const { output, error, prefix, pipelineGate } = require('../core.cjs');
@@ -411,7 +411,7 @@ function handleSingle(args, devcortexDir, state) {
     `[devcortex] Checker enabled: true`,
     result.advocate_enabled ? `[devcortex] Advocate enabled: true` : '',
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-planner") to spawn the planner. Do NOT use other agent types.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-planner', model)}) to spawn the planner. Do NOT use other agent types.`,
     '',
     fullPrompt,
     pipelineGate(`npx devcortex plan --check --phase ${phaseNumber}`)
@@ -550,7 +550,7 @@ function handleCheck(args, devcortexDir, state) {
     `[devcortex] Max iterations: 5`,
     ...scoreLines,
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-checker") to spawn the plan-checker. Do NOT use other agent types.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-checker', model)}) to spawn the plan-checker. Do NOT use other agent types.`,
     '',
     safetyValve,
     pipelineGate(`npx devcortex execute --phase ${phaseNumber}`)
@@ -662,7 +662,7 @@ function handleAdvocate(args, devcortexDir, state) {
     `[devcortex] Max iterations: ${maxIterations}`,
     `[devcortex] Report path: ${reportPath}`,
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-checker") to spawn the advocate. Do NOT use other agent types.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-checker', model)}) to spawn the advocate. Do NOT use other agent types.`,
     '',
     'Run advocate on each plan. HIGH severity findings require plan revision before execution.'
   ];
@@ -729,7 +729,7 @@ function handleAll(devcortexDir, state) {
     `[devcortex] Planning ${phaseInstructions.length} unplanned phase(s) sequentially:`,
     ...phaseInstructions.map(p => `  - Phase ${p.phase}: ${p.name}`),
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-planner") to spawn the planner. Do NOT use other agent types.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-planner', resolveModel('planner', state))}) to spawn the planner. Do NOT use other agent types.`,
     '',
     'Execute each planner sequentially. Do not parallelize.',
     'After all plans are generated, run plan --check for each phase before executing.',

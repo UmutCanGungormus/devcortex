@@ -6,7 +6,7 @@ const { writeState, atomicWriteSync } = require('../state.cjs');
 const { output, prefix } = require('../core.cjs');
 const { logEvent } = require('../logger.cjs');
 const { loadTemplateWithOverlay, interpolate } = require('../templates.cjs');
-const { resolveModel } = require('../agents.cjs');
+const { resolveModel, agentToolRef } = require('../agents.cjs');
 const { generateExpertise, getDetectedFramework } = require('../stack-expert.cjs');
 const { recordInvocation, estimateTokens } = require('../cost.cjs');
 const {
@@ -132,7 +132,7 @@ function stepRequirements(devcortexDir, storyDir, storyMeta, state) {
     prefix(`Output: ${outputPath}`),
     prefix(`Model: ${model}`),
     '',
-    'IMPORTANT: Use the Agent tool (subagent_type: "devcortex-requirements-generator") to spawn the requirements generator. Do NOT use other agent types.',
+    `IMPORTANT: Use the Agent tool (${agentToolRef('devcortex-requirements-generator', model)}) to spawn the requirements generator. Do NOT use other agent types.`,
     '',
     'After agent completes, run: devcortex story --continue',
     '',
